@@ -2,6 +2,12 @@
 
 **Operational workflows deserve tests, not guesses.** ContinuityProof is an Atlassian-native readiness verification platform. It turns a documented process into an owner-approved operational readiness contract, checks the designated actor's real authority and prerequisites, executes a tightly scoped synthetic Jira transition, independently reads the outcome, and records revision-bound evidence. A stale policy, missing source, denied permission, or incomplete execution is never a verified result.
 
+## December 20 hardened production release
+
+**Judges: use the [complete hardened source archive](ContinuityProof_AI_Hardened_Public_Source.zip)**. It contains the exact public-safe implementation of the deployed upgrade (the manifest app ID is a placeholder), the updated judge walkthrough and hardening report. The main working tree is the December 19 baseline; the archive and [reproducible patch](ContinuityProof_AI_Hardening.patch) are the canonical December 20 release source. The [hardened release CI](https://github.com/tunkashwinraj/continuityproof-ai/actions/workflows/hardened-release.yml) verifies archive and patch hashes, applies the patch to base commit ec642e3, compares the resulting source to the archive, then tests and builds it. Extract the archive and run npm install --no-audit --no-fund, npm test, and npm run build. The inherited dependency lock requires npm install rather than npm ci.
+
+December 20 live verification: 54 local automated tests passed, Vite build and Forge lint passed, production deployed, and a separate installed tenant executed nine required checks successfully. A 10/10 live receipt was invalidated when required synthetic issue information changed, without rewriting historical evidence. Three native Rovo tools were exercised on the independent production site. Standalone external MCP OAuth and a second-identity end-to-end recovery remain unverified. [3:29 public demo (earlier working release)](https://youtu.be/ZvMlDPz6yPs).
+
 ## Start in Jira
 
 Install the Forge app in Jira and Confluence on a dedicated test site. Open **Apps → ContinuityProof AI**. Create a non-production Jira project with a simple Task workflow and a Confluence policy. Configure both sources in a contract, approve the actual policy version, create a synthetic fixture, and have the named executor run preflight and full verification. See [judge walkthrough](docs/JUDGES.md).
@@ -18,7 +24,7 @@ Install the Forge app in Jira and Confluence on a dedicated test site. Open **Ap
 ## Local development
 
 ```bash
-npm ci
+npm install --no-audit --no-fund
 npm test
 npm run build
 # Authenticate with Forge; do not commit tokens or .env files.
