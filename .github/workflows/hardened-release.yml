@@ -1,0 +1,43 @@
+name: Hardened production release checks
+on:
+  push:
+    paths:
+      - '.github/workflows/hardened-release.yml'
+      - 'ContinuityProof_AI_Hardened_Public_Source.zip'
+      - 'ContinuityProof_AI_Hardening.patch'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify exact published hardening archive and patch
+        run: |
+          printf '%s  %s\n' '29c7eba5c9e80adfc1d6ffe9c41849cbd93aa2c17f176d50521417ef91743926' 'ContinuityProof_AI_Hardened_Public_Source.zip' | sha256sum -c -
+          printf '%s  %s\n' 'b39ababe3db4425969cc7504462d20c79c2055364ffc3d8594aff40b95563b95' 'ContinuityProof_AI_Hardening.patch' | sha256sum -c -
+          mkdir "$RUNNER_TEMP/release-archive"
+          unzip -q ContinuityProof_AI_Hardened_Public_Source.zip -d "$RUNNER_TEMP/release-archive"
+          git worktree add --detach "$RUNNER_TEMP/release-replay" ec642e30426315e8af64315206095f1c16aba5bb
+          git -C "$RUNNER_TEMP/release-replay" apply "$GITHUB_WORKSPACE/ContinuityProof_AI_Hardening.patch"
+          diff -r --exclude=.git "$RUNNER_TEMP/release-replay" "$RUNNER_TEMP/release-archive/continuityproof-ai"
+          mkdir -p release
+          cp -a "$RUNNER_TEMP/release-archive/continuityproof-ai/." release/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: release/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: release
+      - run: npm test
+        working-directory: release
+      - run: npm run build
+        working-directory: release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hardened-forge-custom-ui
+          path: release/static/app/dist
