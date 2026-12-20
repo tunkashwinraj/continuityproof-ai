@@ -32,11 +32,14 @@ Existing continuity and handover tools address dependencies, knowledge and exerc
 
 ## Submission checklist
 
-- [ ] Production Forge deployment and installation verified.
-- [ ] Test app distribution enabled for judges; real independent install link.
-- [ ] Two configurable live workflows tested, especially genuine second-user denial/recovery.
-- [ ] Rovo, MCP and Teamwork Graph smoke tested on installed site, document availability.
-- [ ] Actual evaluation video uploaded publicly/unlisted to supported service; under 5 minutes.
+- [x] Production Forge deployment and installation verified.
+- [x] Test app distribution enabled for judges; real independent install link.
+- [x] Two configurable live workflows tested.
+- [ ] Separate backup account executes denial/recovery under its own session; administrative permission differential and owner guard verified.
+- [x] Native Rovo and Teamwork Graph live on fresh-site installation.
+- [ ] External MCP OAuth and read-only invocation validated (native module deployed).
+- [x] 3:29 narrated video assembled from sequential captured actual app states, explicitly edited for length.
+- [x] Public YouTube demo published and watch page checked: https://youtu.be/ZvMlDPz6yPs (3:29).
 - [ ] Demo testing steps and app install instructions linked in Devpost.
 - [ ] Verify exact current Devpost eligibility, categories, bonuses, deadlines and required fields before submission at https://codegeist2026.devpost.com/.
 - [ ] User reviews final materials and submits; never represent missing tests as done.

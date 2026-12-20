@@ -26,3 +26,7 @@ Repeat with Employee onboarding template, matching policy page and description t
 ## Independent site setup
 
 Use your own lab project and policy page IDs; the app discovers current project metadata and workflow statuses. Tenant-specific evidence is excluded from public source.
+
+## External MCP client (preview)
+
+The deployed app declares three read-only actions in the native `rovo:mcp` module. For an independent external test, the site administrator must enable the desired tools on the installed Forge app in Atlassian Administration → Apps → Sites → your site → Connected apps → app details. Configure an MCP-compatible client with `https://mcp.atlassian.com/forge/<your-registered-app-uuid>`, then complete Atlassian OAuth consent on the test site. List contracts and inspect the chosen contract using its UUID. A tool result must match the UI receipt and preserve the current actor's scope. External exposure is per installation and disabled by default; this procedure is not a claim that an external invocation has been validated. See [Atlassian Rovo MCP manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/).
