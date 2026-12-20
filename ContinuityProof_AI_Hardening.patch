@@ -1,0 +1,658 @@
+diff --git a/README.md b/README.md
+index 7645fc4..575b7a5 100644
+--- a/README.md
++++ b/README.md
+@@ -40,3 +40,7 @@ The public source manifest deliberately uses a placeholder app ID. Register your
+ - [Competition demo and submission](docs/SUBMISSION.md)
+ 
+ Never place secrets or non-synthetic user data in this public repository. The app uses Forge identity, not an administrator token. The administrator token used for initial provisioning is not a runtime dependency.
++
++## December 20 upgrade
++
++The hardened Forge production release adds stricter authorization and freshness, receipt commit safety, actionable live Graph candidates, and evidence redaction. The regression suite now contains 54 passing tests. See [the hardening and live verification report](docs/HARDENING.md).
+diff --git a/docs/HARDENING.md b/docs/HARDENING.md
+new file mode 100644
+index 0000000..26c3f58
+--- /dev/null
++++ b/docs/HARDENING.md
+@@ -0,0 +1,20 @@
++# December 20 competition audit — hardened release
++
++The Forge production build deployed December 20 at 14:48:59 UTC (major version 2), after 54 automated tests passed, the frontend built, Forge lint passed, and an upgraded development site completed a real 10/10 required-check synthetic workflow. On the updated independent production installation, a fresh fixture passed nine of nine required checks; the unconfigured optional prerequisite remained NOT_TESTED. The actual native Rovo agent invoked all three tools and matched that exact live receipt, then produced a read-only typed policy proposal requiring owner review.
++
++## Improvements
++
++- Exact project ID (new contract approvals), issue type, contract marker, lab project designation and record scope, with repeat validation immediately before writes.
++- Bounded contract operation lease, permanent per-fixture replay protection, pending-write state and atomic receipt/latest-pointer persistence. A missing evidence commit cannot be treated as current proof.
++- Required text is read from actual ADF text values; unverified required transition metadata and ambiguous transitions never pass.
++- Read-time validation of current target state, current required data, lab scope and actor access. Historical verified evidence remains separate from current freshness. In the live development test, removing required text from the completed synthetic issue made the current status Outdated without rewriting the verified receipt.
++- Source access rechecks before historical evidence is returned. Inaccessible fields are redacted; partially redacted receipts are not exportable.
++- Actual Teamwork Graph work references resolved via the invoking user's Jira permissions. Five visible candidates were offered in the live lab; choosing a completed dependency populated the editable contract.
++- Policy proposal reads bounded visible policy context, returns typed vocabulary signals and permission-checked candidate references, not raw text or a certified result.
++- UI shows accurate required check counts, current/historical states, actual source links, and accessible confirmation focus.
++
++## Reproduce
++
++Follow JUDGES.md on a dedicated synthetic lab project. Choose a real Confluence policy and task issue type; set actual target status and optional prerequisite. Approve the contract. Create a new fixture, preflight (must remain NOT_TESTED), execute and observe the independent Jira read. A prior verified run becomes OUTDATED upon a changed approved revision. Remove a required text value from a completed synthetic fixture and refresh: current status must be Outdated, historical execution still Verified. On a modern authenticated install, ask ContinuityProof Engineer to list contracts, inspect the real fresh receipt, and propose checks for the visible policy. No agent-generated opinion can certify execution.
++
++External MCP OAuth invocation and a genuine second-account permission-denial/recovery flow remain distinct pending validation; prior real administrative permission check and native Rovo are not substitutes. The public 3:29 demonstration (https://youtu.be/ZvMlDPz6yPs) depicts genuine earlier release app captures, not the new UI; the upgraded source adds the above changes. No enterprise operating or compliance guarantee, independent penetration test, or fabricated business savings is claimed.
+diff --git a/docs/JUDGES.md b/docs/JUDGES.md
+index 23566ec..da4d946 100644
+--- a/docs/JUDGES.md
++++ b/docs/JUDGES.md
+@@ -30,3 +30,7 @@ Use your own lab project and policy page IDs; the app discovers current project
+ ## External MCP client (preview)
+ 
+ The deployed app declares three read-only actions in the native `rovo:mcp` module. For an independent external test, the site administrator must enable the desired tools on the installed Forge app in Atlassian Administration → Apps → Sites → your site → Connected apps → app details. Configure an MCP-compatible client with `https://mcp.atlassian.com/forge/<your-registered-app-uuid>`, then complete Atlassian OAuth consent on the test site. List contracts and inspect the chosen contract using its UUID. A tool result must match the UI receipt and preserve the current actor's scope. External exposure is per installation and disabled by default; this procedure is not a claim that an external invocation has been validated. See [Atlassian Rovo MCP manifest reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/).
++
++## December 20 hardening
++
++The lab project identity and name, issue type, exact registered record, and contract-specific marker are checked before writes. Choose a fresh fixture for a new revision. The read-only preflight remains Not tested; current and recorded historical status appear separately. To reproduce drift detection, remove the approved required text from an already verified synthetic fixture, refresh, and inspect the current Outdated reason and historical Verified receipt. Source buttons open the actual readable Jira/Confluence records. Teamwork Graph can prefill an editable prerequisite from visible real Jira work. The Rovo policy proposal is read-only and requires owner review. See HARDENING.md.
+diff --git a/scripts/live-smoke.mjs b/scripts/live-smoke.mjs
+index 507889c..4d4b858 100644
+--- a/scripts/live-smoke.mjs
++++ b/scripts/live-smoke.mjs
+@@ -11,7 +11,8 @@ const auth='Basic '+Buffer.from(CP_EMAIL+':'+CP_API_TOKEN).toString('base64');
+ const http=async (path,method='GET',body)=>{const r=await fetch(CP_SITE+path,{method,headers:{Authorization:auth,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});if(!r.ok){const e=new Error('HTTP '+r.status+' '+method+' '+path.split('?')[0]);e.status=r.status;throw e}return r.status===204?null:r.json()};
+ const platform={
+  me:()=>http('/rest/api/3/myself').then(x=>({accountId:x.accountId,displayName:x.displayName})),
+- project:async k=>{const x=await http('/rest/api/3/project/'+k+'?expand=issueTypes');return {name:x.name,key:x.key,issueTypes:x.issueTypes.map(t=>({id:String(t.id),name:t.name}))}},
++ project:async k=>{const x=await http('/rest/api/3/project/'+k+'?expand=issueTypes');return {id:String(x.id),name:x.name,key:x.key,issueTypes:x.issueTypes.map(t=>({id:String(t.id),name:t.name}))}},
++ statuses:async k=>(await http('/rest/api/3/project/'+k+'/statuses')).map(x=>({id:String(x.id),statuses:x.statuses.map(y=>({id:String(y.id),name:y.name}))})),
+  page:async id=>{const x=await http('/wiki/api/v2/pages/'+id);return {id:x.id,title:x.title,version:x.version.number}},
+  permissionPage:async(id,actor)=>(await http('/wiki/rest/api/content/'+id+'/permission/check','POST',{subject:{type:'user',identifier:actor},operation:'read'})).hasPermission,
+  issue:k=>http('/rest/api/3/issue/'+k+'?fields=summary,description,project,status,labels,assignee,issuetype'),
+@@ -20,7 +21,7 @@ const platform={
+  transition:(k,id)=>http('/rest/api/3/issue/'+k+'/transitions','POST',{transition:{id}}),
+  createIssue:async p=>{const x=await http('/rest/api/3/issue','POST',{fields:{project:{key:p.project},issuetype:{id:p.issueTypeId},summary:p.summary,labels:p.labels,description:{type:'doc',version:1,content:p.description.split('\n').filter(Boolean).map(text=>({type:'paragraph',content:[{type:'text',text}]}))}}});return{id:String(x.id),key:x.key}}
+ };
+-const records=new Map();const db={get:async k=>records.get(k),set:async(k,v)=>records.set(k,structuredClone(v)),claim:async(k,v)=>{if(records.has(k))return false;records.set(k,v);return true},scan:async p=>[...records].filter(([k])=>k.startsWith(p)).map(([,v])=>structuredClone(v))};
++const records=new Map();const db={get:async k=>records.get(k),set:async(k,v)=>records.set(k,structuredClone(v)),setMany:async entries=>{for(const [k,v] of entries)records.set(k,structuredClone(v))},delete:async k=>records.delete(k),claim:async(k,v)=>{if(records.has(k))return false;records.set(k,v);return true},scan:async(p,max=200)=>[...records].filter(([k])=>k.startsWith(p)).slice(0,max).map(([,v])=>structuredClone(v))};
+ const svc=makeService(db,platform),who=await svc.actor();
+ const prerequisite=await platform.issue(CP_PREREQ);assert.equal(prerequisite.fields.project.key,CP_PROJECT);assert.ok(prerequisite.fields.labels.includes('continuityproof-prerequisite'));assert.notEqual(String(prerequisite.fields.status.id),CP_TARGET_STATUS,'Use a newly created, unfinished synthetic prerequisite.');
+ const draft=await svc.draft({title:'Vendor onboarding — API integration smoke',description:'Synthetic integration smoke, not Forge UI evidence.',projectKey:CP_PROJECT,issueTypeId:CP_ISSUE_TYPE,policyId:CP_POLICY,backupAccountId:who,requireSeparate:false,dependencyKey:CP_PREREQ,dependencyStatusId:CP_TARGET_STATUS,requiredField:'description',requiredText:'synthetic vendor',expectedStatusId:CP_TARGET_STATUS,expectedStatusName:'Done',confirmLab:true,ttlHours:24},who);
+diff --git a/src/domain/engine.js b/src/domain/engine.js
+index f5b1f79..9fa69a4 100644
+--- a/src/domain/engine.js
++++ b/src/domain/engine.js
+@@ -34,7 +34,8 @@ export const newId=()=>randomUUID();
+ export function normalizeDraft(p,owner,previous=null){
+   const policyId=pageId(p.policyId);
+   const backup=accountId(p.backupAccountId);
+-  const separate=Boolean(p.requireSeparate);
++  if(typeof p.requireSeparate!=='boolean')throw new DomainError('Specify whether role separation is required.');
++  const separate=p.requireSeparate;
+   if(separate&&backup===owner)throw new DomainError('Choose a distinct backup for separation of duties, or disable that rule for a self-test.');
+   const dependency=p.dependencyKey?issueKey(p.dependencyKey):'';
+   const dependencyStatus=dependency?digits(p.dependencyStatusId,'Dependency expected status ID'):'';
+@@ -85,12 +86,22 @@ export function aggregate(results){
+ }
+ export function preflightReady(results){return CHECKS.slice(0,7).every(([type])=>{const r=results.filter(x=>x.type===type);return r.length===1&&(r[0].status===STATE.PASS||(type==='DEPENDENCY_STATUS'&&r[0].required===false));});}
+ export function fieldPresent(actual,expected=''){
+-  if(actual===null||actual===undefined||actual===''||(Array.isArray(actual)&&actual.length===0))return false;
+-  const val=typeof actual==='string'?actual:JSON.stringify(actual);
+-  return !!val.trim()&&(!expected||val.toLowerCase().includes(expected.toLowerCase()));
++  // Evaluate actual text values, not JSON schema/property names or empty ADF containers.
++  const extract=v=>{
++    if(typeof v==='string')return v.trim();
++    if(Array.isArray(v))return v.map(extract).filter(Boolean).join(' ');
++    if(!v||typeof v!=='object')return '';
++    if(typeof v.text==='string')return v.text.trim();
++    if(Array.isArray(v.content))return extract(v.content);
++    if(typeof v.accountId==='string')return [v.accountId,v.displayName].filter(x=>typeof x==='string').join(' ');
++    return '';
++  };
++  const val=extract(actual);
++  return !!val&&(!expected||val.toLowerCase().includes(expected.toLowerCase()));
+ }
+ export function freshness(run,contract,{policyVersion,dependencyStatus,changedAt,checkedAt=new Date(),observationAllowed=true}={}){
+   if(!run)return {status:STATE.UNTESTED,reason:'No completed verification.'};
++  if(run.historyTruncated)return {status:STATE.UNKNOWN,reason:'Legacy history exceeds the inspection limit. Run a fresh test to establish current evidence.'};
+   if(run.contractRevision!==contract.revision||run.contractDigest!==contract.digest)return {status:STATE.STALE,reason:'The approved contract revision changed.'};
+   if(!observationAllowed||policyVersion==null)return {status:STATE.UNKNOWN,reason:'Current source information could not be read by this viewer.'};
+   if(policyVersion!==contract.policyVersion)return {status:STATE.STALE,reason:'The Confluence policy revision changed.'};
+@@ -101,7 +112,8 @@ export function freshness(run,contract,{policyVersion,dependencyStatus,changedAt
+   return {status:run.status,reason:'Result reflects the recorded test scope; it is not a guarantee of live production readiness.'};
+ }
+ export function safeFixture(contract,fixture,issue){
+-  return !!fixture&&fixture.contractId===contract.id&&fixture.contractRevision===contract.revision&&fixture.issueId===String(issue?.id)&&fixture.issueKey===issue?.key&&contract.projectKey===issue?.fields?.project?.key&&issue?.fields?.labels?.includes('continuityproof-synthetic')&&fixture.ownerAccountId===contract.ownerAccountId;
++  const fields=issue?.fields;
++  return !!(fixture&&fixture.contractId===contract.id&&fixture.contractRevision===contract.revision&&fixture.issueId===String(issue?.id)&&fixture.issueKey===issue?.key&&contract.projectKey===fields?.project?.key&&(!contract.projectId||contract.projectId===String(fields?.project?.id))&&contract.issueTypeId===String(fields?.issuetype?.id)&&fields?.labels?.includes('continuityproof-synthetic')&&fields.labels.includes('cp-lab-'+contract.id.slice(0,8))&&fixture.ownerAccountId===contract.ownerAccountId);
+ }
+ export function runRecord(contract,actor,fixture,results,mode){
+   const completedAt=now();
+diff --git a/src/platform/atlassian.js b/src/platform/atlassian.js
+index 65139de..1fb8297 100644
+--- a/src/platform/atlassian.js
++++ b/src/platform/atlassian.js
+@@ -21,9 +21,22 @@ export const atlassian={
+   async people(query){const v=await response(await j(route`/rest/api/3/user/search?query=${String(query).slice(0,100)}&maxResults=15`),'Jira','user search');return v.filter(x=>x.active&&x.accountType==='atlassian').map(x=>({accountId:x.accountId,displayName:x.displayName}));},
+   async issue(key){return await response(await j(route`/rest/api/3/issue/${issueKey(key)}?fields=summary,description,project,status,labels,assignee,issuetype`),'Jira','issue read');},
+   async page(id){const v=await response(await c(route`/wiki/api/v2/pages/${pageId(id)}`),'Confluence','page read');return {id:String(v.id),title:v.title,version:v.version?.number};},
++  async policyContext(id){
++    const p=await response(await c(route`/wiki/api/v2/pages/${pageId(id)}?body-format=atlas_doc_format`),'Confluence','policy context read');
++    const raw=p.body?.atlas_doc_format?.value;
++    if(typeof raw!=='string'||raw.length>2000000)return {available:false,signals:[],issueKeys:[]};
++    const root=JSON.parse(raw);
++    const text=[];let size=0;const nodes=[root];
++    while(nodes.length&&size<16000){const n=nodes.pop();if(n?.type==='text'&&typeof n.text==='string'){const v=n.text.slice(0,16000-size);text.push(v);size+=v.length;}if(Array.isArray(n?.content))nodes.push(...n.content.slice().reverse());}
++    const body=text.join(' ');
++    // Never return or retain raw document content. Only typed vocabulary signals and
++    // references, then recheck each reference as the invoking user before returning it.
++    const patterns=[['approval',/\bapprov(?:al|e|er|ed)\b/i],['handover',/\b(?:backup|delegate|handover|alternate)\b/i],['dependency',/\b(?:prerequisite|depends|dependency|blocked)\b/i],['required-input',/\b(?:required|mandatory|form|field)\b/i],['completion',/\b(?:complete|completed|done|final)\b/i]];
++    return {available:text.length>0,signals:patterns.filter(([,r])=>r.test(body)).map(([x])=>x),issueKeys:[...new Set(body.match(/\b[A-Z][A-Z0-9_]{0,19}-\d+\b/g)||[])].slice(0,5)};
++  },
+   async permissionPage(id,actor){const v=await response(await c(route`/wiki/rest/api/content/${pageId(id)}/permission/check`,json({subject:{type:'user',identifier:accountId(actor)},operation:'read'})),'Confluence','permission check');return typeof v.hasPermission==='boolean'?v.hasPermission:null;},
+   async permissionIssue(key){const perms='BROWSE_PROJECTS,TRANSITION_ISSUES';const v=await response(await j(route`/rest/api/3/mypermissions?issueKey=${issueKey(key)}&permissions=${perms}`),'Jira','permissions');const p=v.permissions||{};return {browse:p.BROWSE_PROJECTS?.havePermission,transition:p.TRANSITION_ISSUES?.havePermission};},
+-  async transitions(key){const v=await response(await j(route`/rest/api/3/issue/${issueKey(key)}/transitions?expand=transitions.fields`),'Jira','transitions');return (v.transitions||[]).map(x=>({id:String(x.id),name:x.name,targetId:String(x.to?.id),targetName:x.to?.name,requiredFields:Object.entries(x.fields||{}).filter(([,f])=>f.required&&!f.hasDefaultValue).map(([name])=>name)}));},
++  async transitions(key){const v=await response(await j(route`/rest/api/3/issue/${issueKey(key)}/transitions?expand=transitions.fields`),'Jira','transitions');if(!Array.isArray(v.transitions))throw new ApiError('Jira',502,'Jira returned an incomplete transition list.');return v.transitions.filter(x=>x.isAvailable!==false).map(x=>({id:String(x.id),name:x.name,targetId:String(x.to?.id),targetName:x.to?.name,requiredFields:x.fields&&typeof x.fields==='object'?Object.entries(x.fields).filter(([,f])=>f.required&&!f.hasDefaultValue).map(([name])=>name):['unverified-transition-fields']}));},
+   async transition(key,id){if(!/^\d+$/.test(id))throw new DomainError('Invalid transition ID.');return response(await j(route`/rest/api/3/issue/${issueKey(key)}/transitions`,json({transition:{id}})),'Jira','transition');},
+   async createIssue({project,issueTypeId,summary,description,labels}){
+     if(!/^\d+$/.test(issueTypeId))throw new DomainError('Invalid issue type.');
+@@ -40,6 +53,10 @@ export const atlassian={
+     const ids=(k)=>(v.data?.[k]?.edges||[]).map(e=>e.node?.id).filter(x=>typeof x==='string');
+     const people=['confluencePageContributors','confluencePageCreator'].flatMap(k=>(v.data?.[k]?.edges||[]).map(e=>e.node?.accountId||e.node?.id?.split('/').at(-1)).filter(Boolean));
+     const errors=(v.errors||[]).map(e=>String(e.message||'Graph response error').slice(0,240));
+-    return {workItems:ids('atlassianUserAssignedJiraWorkItems'),contributors:[...new Set(people)],partial:errors.length>0,errors,source:'Teamwork Graph',observedAt:new Date().toISOString()};
++    const workItems=ids('atlassianUserAssignedJiraWorkItems');
++    const candidates=await Promise.all(workItems.slice(0,5).map(async ari=>{try{const match=ari.match(/^ari:cloud:jira:([^:]+):issue\/(\d+)$/);if(!match||match[1]!==cloudId)return null;const z=await response(await j(route`/rest/api/3/issue/${match[2]}?fields=status`),'Jira','Graph candidate read');return {key:issueKey(z.key),statusId:String(z.fields.status.id),statusName:z.fields.status.name};}catch{return null}}));
++    const contributors=[...new Set(people)];
++    const namedContributors=await Promise.all(contributors.slice(0,5).map(async id=>{try{const u=await response(await j(route`/rest/api/3/user?accountId=${accountId(id)}`),'Jira','Graph contributor read');return {id,displayName:u.displayName||id};}catch{return {id,displayName:id}}}));
++    return {workItems,contributors,namedContributors,dependencyCandidates:candidates.filter(Boolean),partial:errors.length>0,errors,source:'Teamwork Graph',observedAt:new Date().toISOString()};
+   }
+ };
+diff --git a/src/platform/store.js b/src/platform/store.js
+index 7950c3f..ae5260b 100644
+--- a/src/platform/store.js
++++ b/src/platform/store.js
+@@ -2,11 +2,13 @@ import { kvs, WhereConditions } from '@forge/kvs';
+ export const store={
+   get: key=>kvs.get(key),
+   set:(key,value)=>kvs.set(key,value),
+-  async claim(key,value){try{await kvs.set(key,value,{keyPolicy:'FAIL_IF_EXISTS'});return true;}catch(e){if(await kvs.get(key))return false;throw e;}},
++  async claim(key,value,ttl){try{await kvs.set(key,value,{keyPolicy:'FAIL_IF_EXISTS',...(ttl?{ttl:{unit:'SECONDS',value:ttl}}:{})});return true;}catch(e){if(await kvs.get(key))return false;throw e;}},
++  delete:key=>kvs.delete(key),
++  async setMany(entries){const tx=kvs.transact();for(const [key,value] of entries)tx.set(key,value);await tx.execute();},
+   async scan(prefix,max=200){
+     const values=[];let cursor;
+     do{
+-      let q=kvs.query().where('key',WhereConditions.beginsWith(prefix)).limit(Math.min(50,max-values.length));
++      let q=kvs.query().where('key',WhereConditions.beginsWith(prefix)).limit(Math.min(20,max-values.length));
+       if(cursor)q=q.cursor(cursor);
+       const page=await q.getMany();
+       values.push(...page.results.map(x=>x.value));cursor=page.nextCursor;
+diff --git a/src/services/continuity.js b/src/services/continuity.js
+index 7960419..1f72027 100644
+--- a/src/services/continuity.js
++++ b/src/services/continuity.js
+@@ -5,14 +5,44 @@ const result=(type,yes,pass,fail,details={})=>check(type,yes===true?STATE.PASS:y
+ const blocked=(type,msg)=>check(type,STATE.UNTESTED,msg);
+ const key=(kind,id)=>kind+':'+safeId(id);
+ const labMarker='continuityproof-synthetic';
+-const allowedLabName=name=>/lab|sandbox|test|demo/i.test(name||'');
++const allowedLabName=name=>/\b(lab|sandbox|test|demo)\b/i.test(name||'');
+ 
+ export function makeService(db,platform){
+   async function actor(){return (await platform.me()).accountId;}
++  // Serialize writes to a contract; lease lives longer than a Forge resolver invocation.
++  // Permanent per-fixture attempt keys still prevent replay after a timeout.
++  async function locked(id,fn){
++    const k=key('contractlock',id),token=newId();
++    if(!await db.claim(k,{token,at:now()},180))throw new DomainError('Another contract operation is in progress. Refresh and retry after it finishes.','BUSY');
++    try{return await fn();}
++    finally{if((await db.get(k))?.token===token)await db.delete(k);}
++  }
++  async function lab(c){
++    const p=await platform.project(c.projectKey);
++    if(!/^\d+$/.test(String(p?.id||''))||p.key!==c.projectKey||(c.projectId&&String(p.id)!==c.projectId)||!allowedLabName(p.name))throw new DomainError('The approved lab project identity or designation no longer matches. Review the contract before writing.','FIXTURE_SCOPE');
++    if(!p.issueTypes?.some(x=>x.id===c.issueTypeId))throw new DomainError('The approved issue type is not available in this lab project.','FIXTURE_SCOPE');
++    return p;
++  }
++  async function validateTarget(c){
++    const types=await platform.statuses(c.projectKey);
++    if(!types?.find(x=>x.id===c.issueTypeId)?.statuses?.some(x=>x.id===c.expectedStatusId))throw new DomainError('The selected target status is not available for this issue type.');
++  }
++  async function watch(c){
++    const entries=[['watch:page:'+c.policyId,true]];
++    if(c.dependencyKey)entries.push(['watch:issue:'+c.dependencyKey,true]);
++    await db.setMany(entries);
++  }
+   async function contract(id,who){const c=await db.get(key('contract',id));requireViewer(c,who);return c;}
+   async function fixture(id,c){const f=await db.get(key('fixture',id));if(!f||f.contractId!==c.id||f.contractRevision!==c.revision)throw new DomainError('Choose a synthetic fixture for the current contract revision.','FIXTURE_SCOPE');return f;}
+   async function history(id,who){await contract(id,who);return (await db.scan('run:'+safeId(id)+':',200)).sort((a,b)=>b.completedAt.localeCompare(a.completedAt));}
+-  async function latest(c){const runs=await db.scan('run:'+safeId(c.id)+':',200);return runs.sort((a,b)=>b.completedAt.localeCompare(a.completedAt))[0]||null;}
++  async function latest(c){
++    const pointer=await db.get(key('latest',c.id));
++    if(pointer?.id){const run=await db.get('run:'+c.id+':'+pointer.id);return run||{historyTruncated:true,status:STATE.UNKNOWN};}
++    // Existing 2.2.0 installations have no pointer. Never claim latest from a truncated scan.
++    const runs=await db.scan('run:'+safeId(c.id)+':',201);
++    if(runs.length>200)return {historyTruncated:true,status:STATE.UNKNOWN};
++    return runs.sort((a,b)=>b.completedAt.localeCompare(a.completedAt))[0]||null;
++  }
+   async function saveRun(c,who,f,rows,mode){
+     // A changed contract cannot receive current verified evidence.
+     const current=await db.get(key('contract',c.id));
+@@ -22,10 +52,12 @@ export function makeService(db,platform){
+       if(i>=0)rows[i]=stale;else rows.push(stale);
+     }
+     const run=runRecord(c,who,f,rows,mode);
+-    await db.set('run:'+c.id+':'+run.id,run);
+-    return run;
++    await db.setMany([['run:'+c.id+':'+run.id,run],[key('latest',c.id),{id:run.id}],[key('pending',c.id),{active:false}]]);
++    return (await visibleEvidence(c,[run],who))[0];
+   }
+-  async function verifyFresh(c,last){
++  async function verifyFresh(c,last,who){
++    if((await db.get(key('pending',c.id)))?.active)return {status:STATE.UNKNOWN,reason:'An execution may have changed the fixture but its evidence was not committed. Inspect Jira and run a new fixture.'};
++    if(last?.historyTruncated)return {status:STATE.UNKNOWN,reason:'History is incomplete; run a fresh test to establish current evidence.'};
+     if(!last)return {status:STATE.UNTESTED,reason:'No evidence recorded.'};
+     if(last.contractRevision!==c.revision||last.contractDigest!==c.digest)return {status:STATE.STALE,reason:'Current contract version differs from recorded evidence.'};
+     let p,dep,known=true;
+@@ -36,7 +68,20 @@ export function makeService(db,platform){
+     const f=freshness(last,c,{policyVersion:p?.version,dependencyStatus:dep?.fields?.status?.id?String(dep.fields.status.id):null,changedAt,observationAllowed:known});
+     // Re-read test record at view time: an unreadable or changed synthetic record cannot support current verification.
+     if(f.status===STATE.VERIFIED){
+-      try{const r=await platform.issue(last.fixtureKey);if(String(r.fields.status.id)!==c.expectedStatusId)return {status:STATE.STALE,reason:'Synthetic test record has changed since verification.'};}catch{return {status:STATE.UNKNOWN,reason:'Current test record is inaccessible.'};}
++      try{
++        await lab(c);
++        const r=await platform.issue(last.fixtureKey),stored=await db.get(key('fixture',last.fixtureId));
++        if(!safeFixture(c,stored,r)||String(r.fields.status.id)!==c.expectedStatusId||!fieldPresent(r.fields?.[c.requiredField],c.requiredText))return {status:STATE.STALE,reason:'Synthetic test scope, target status or required information has changed since verification.'};
++        let sourcePermission=null;
++        try{sourcePermission=await platform.permissionPage(c.policyId,c.backupAccountId);}catch{/* a current self-read can establish access; another-user check cannot */}
++        if(sourcePermission===false)return {status:STATE.STALE,reason:'The designated executor no longer has policy access.'};
++        if(sourcePermission!==true&&who!==c.backupAccountId)return {status:STATE.UNKNOWN,reason:'Current policy permission could not be established for the named executor.'};
++        // Never substitute the owner's Jira permissions for the backup's.
++        if(who!==c.backupAccountId)return {status:STATE.UNKNOWN,reason:'Historical execution is recorded. The named executor must refresh to establish current Jira authority.'};
++        const permissions=await platform.permissionIssue(last.fixtureKey);
++        if(permissions?.browse===false||permissions?.transition===false)return {status:STATE.STALE,reason:'The designated executor no longer has required Jira authority.'};
++        if(permissions?.browse!==true||permissions?.transition!==true)return {status:STATE.UNKNOWN,reason:'Current Jira authority could not be established.'};
++      }catch(e){return {status:e?.code==='FIXTURE_SCOPE'?STATE.STALE:STATE.UNKNOWN,reason:e?.code==='FIXTURE_SCOPE'?'The approved lab scope changed.':'Current test record or permission is inaccessible.'};}
+     }
+     return f;
+   }
+@@ -51,6 +96,7 @@ export function makeService(db,platform){
+     }catch(e){rows.push(unknown('SOURCE_ACCESS','Document permission',e,cRef));}
+     try{
+       policy=await platform.page(c.policyId);
++      if(rows[0].status===STATE.UNKNOWN&&String(policy?.id)===c.policyId)rows[0]=check('SOURCE_ACCESS',STATE.PASS,'The designated actor successfully read the policy using their own identity.',{ref:cRef,expected:'Readable policy',observed:'Authenticated page read'});
+       rows.push(check('SOURCE_VERSION',Number.isInteger(policy.version)?policy.version===c.policyVersion?STATE.PASS:STATE.STALE:STATE.UNKNOWN,policy.version===c.policyVersion?'The approved policy version is current.':'Policy revision differs or could not be established.',{ref:cRef,expected:c.policyVersion,observed:policy.version??null}));
+     }catch(e){rows.push(unknown('SOURCE_VERSION','Policy revision',e,cRef));}
+     const jRef={product:'Jira',key:f.issueKey};
+@@ -78,55 +124,119 @@ export function makeService(db,platform){
+     rows.push(blocked('EXECUTE_TRANSITION','No workflow mutation has been performed.'),blocked('OUTCOME_ASSERTION','No post-execution state has been observed.'),blocked('FRESHNESS','Full execution must occur before evidence can be current.'));
+     return {rows,transition,issue,policy};
+   }
+-  async function list(who){const contracts=(await db.scan('contract:',200)).filter(c=>canView(c,who));return Promise.all(contracts.map(async c=>{const run=await latest(c);return {contract:c,latest:run?{id:run.id,status:run.status,completedAt:run.completedAt,mode:run.mode,contractRevision:run.contractRevision}:null,current:await verifyFresh(c,run)}}));}
++  async function visibleEvidence(c,runs,who){
++    // Share contract metadata intentionally with its two named participants, but
++    // recheck source visibility before returning historical observations.
++    const cache=new Map();
++    async function visible(ref){
++      if(!ref)return true;
++      const k=ref.product+':'+(ref.key||ref.id);
++      if(!cache.has(k))cache.set(k,(async()=>{try{if(ref.product==='Confluence')await platform.page(ref.id);else if(ref.product==='Jira')await platform.issue(ref.key);else return false;return true;}catch{return false;}})());
++      return cache.get(k);
++    }
++    // Cap per-request rechecks. Older receipts remain retained and can be inspected
++    // by authorized participants through subsequent recent runs; no unrestricted bulk reads.
++    const limit=20;
++    const chosen=runs.slice(0,limit);
++    return Promise.all(chosen.map(async run=>{
++      if(!run||run.historyTruncated)return run;
++      let redacted=false;
++      const rows=await Promise.all(run.results.map(async r=>{
++        if(await visible(r.ref))return r;
++        redacted=true;
++        return {id:r.id,type:r.type,title:r.title,status:r.status,required:r.required,observedAt:r.observedAt,message:'Historical outcome retained; source values hidden because current viewer access could not be verified.',redacted:true};
++      }));
++      const fixtureVisible=await visible({product:'Jira',key:run.fixtureKey});
++      if(!fixtureVisible)redacted=true;
++      return redacted?{...run,fixtureKey:fixtureVisible?run.fixtureKey:'Restricted',results:rows,redacted:true}:run;
++    }));
++  }
++  async function list(who){
++    const all=await db.scan('contract:',201);
++    const contracts=all.slice(0,200).filter(c=>canView(c,who));
++    // Avoid bursty API fanout on busy sites.
++    const out=[];
++    for(let i=0;i<contracts.length;i+=5){
++      out.push(...await Promise.all(contracts.slice(i,i+5).map(async c=>{
++        const run=await latest(c);
++        return {contract:c,latest:run&&!run.historyTruncated?{id:run.id,status:run.status,completedAt:run.completedAt,mode:run.mode,contractRevision:run.contractRevision}:null,current:await verifyFresh(c,run,who)};
++      })));
++    }
++    return out;
++  }
+ 
+   return {
+-    actor,history,list,
++    actor,history:async(id,who)=>visibleEvidence(await contract(id,who),await history(id,who),who),list,
+     async bootstrap(){
+       const me=await platform.me();
+       return {me,templates:undefined,items:await list(me.accountId)};
+     },
+-    async get(id,who){const c=await contract(id,who),run=await latest(c);return {contract:c,latest:run,current:await verifyFresh(c,run),fixtures:(await db.scan('fixture:',200)).filter(f=>f.contractId===c.id&&f.contractRevision===c.revision),runs:await history(id,who),remediations:(await db.scan('remediation:'+c.id+':',100)).filter(x=>x.issueKey)};},
++    async get(id,who){
++      const c=await contract(id,who),run=await latest(c),rawRuns=await history(id,who);
++      const recent=rawRuns.slice(0,20);
++      if(run&&!run.historyTruncated&&!recent.some(x=>x.id===run.id))recent.unshift(run);
++      const runs=await visibleEvidence(c,recent,who);
++      const indexed=await db.scan('contractfixture:'+c.id+':'+c.revision+':',200);
++      const legacy=(await db.scan('fixture:',200)).filter(f=>f.contractId===c.id&&f.contractRevision===c.revision);
++      const fixtures=[...new Map([...legacy,...indexed].map(f=>[f.id,f])).values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).slice(-20);
++      const visibleFixtures=await Promise.all(fixtures.map(async f=>{try{await platform.issue(f.issueKey);return f;}catch{return {id:f.id,issueKey:'Restricted fixture',createdAt:f.createdAt,redacted:true};}}));
++      const remediationRecords=(await db.scan('remediation:'+c.id+':',100)).filter(x=>x.issueKey);
++      const remediations=await Promise.all(remediationRecords.map(async r=>{try{const issue=await platform.issue(r.issueKey);return {...r,status:issue.fields?.status?.name||String(issue.fields?.status?.id||'Unknown'),statusCategory:issue.fields?.status?.statusCategory?.key||null};}catch{return {...r,issueKey:null,status:'Unavailable',statusCategory:null};}}));
++      return {contract:c,latest:runs.find(x=>x?.id===run?.id)||null,current:await verifyFresh(c,run,who),fixtures:visibleFixtures,runs,historyLimited:rawRuns.length>20,remediations};
++    },
+     async draft(p,who){
++      const write=async()=>{
+       const existing=p.id?await contract(p.id,who):null;
+       if(existing)requireOwner(existing,who);
+       if(existing&&Number(p.baseRevision)!==existing.revision)throw new DomainError('Open the latest contract before editing.','REVISION_CONFLICT');
+       const d=normalizeDraft(p,who,existing);
+-      const project=await platform.project(d.projectKey);
+-      if(!allowedLabName(project.name)&&!/^CP(LAB|TEST)/.test(project.key))throw new DomainError('Select a clearly designated lab/test project. Only synthetic test records will be created.');
+-      if(!project.issueTypes.some(x=>x.id===d.issueTypeId))throw new DomainError('The selected issue type is not available in this lab project.');
++      const project=await lab(d);
++      d.projectId=String(project.id);
++      await validateTarget(d);
+       if(p.confirmLab!==true)throw new DomainError('Confirm that this is a dedicated non-production test project.');
+       await platform.page(d.policyId); // creator must see the policy
+-      await db.set(key('contract',d.id),d);
+-      await db.set('revision:'+d.id+':'+d.revision,d);
++      await watch(d);
++      await db.setMany([[key('contract',d.id),d],['revision:'+d.id+':'+d.revision,d]]);
+       return d;
++      };
++      if(p.id){await contract(p.id,who);return locked(p.id,write);}
++      return write();
+     },
+     async approve(id,revision,who){
++      requireOwner(await contract(id,who),who);
++      return locked(id,async()=>{
+       const c=await contract(id,who);requireOwner(c,who);
+       if(c.revision!==Number(revision))throw new DomainError('Contract revision changed. Reload before approving.');
++      const project=await lab(c);await validateTarget(c);
+       const p=await platform.page(c.policyId);
+-      const a=approveDraft(c,who,p.version);
+-      await db.set(key('contract',id),a);await db.set('revision:'+a.id+':'+a.revision,a);
++      const a=approveDraft({...c,projectId:String(project.id)},who,p.version);
++      await watch(a);await db.setMany([[key('contract',id),a],['revision:'+a.id+':'+a.revision,a]]);
+       return a;
++      });
+     },
+     async createFixture(id,requestId,confirm,who){
++      await contract(id,who);
++      return locked(id,async()=>{
+       const c=await contract(id,who);requireViewer(c,who);
+       if(c.state!=='APPROVED'||confirm!==true)throw new DomainError('Approve contract and confirm creation of a synthetic lab issue.');
+       const op='fixtureop:'+c.id+':'+safeId(requestId);
+       if(!await db.claim(op,{state:'STARTED',at:now()}))throw new DomainError('This fixture request is already recorded. Refresh, do not blindly retry.','DUPLICATE');
+-      const p=await platform.project(c.projectKey);
+-      if(!allowedLabName(p.name)&&!/^CP(LAB|TEST)/.test(p.key))throw new DomainError('Lab project designation no longer valid.');
++      await lab(c);
+       const desc='SYNTHETIC CONTINUITYPROOF LAB RECORD — no real transaction.\nProcess: '+c.title+'\nContract: '+c.id+' revision '+c.revision+'\n'+(c.requiredText?'Synthetic exercise inputs: '+c.requiredText:'Synthetic exercise inputs only.');
+       const created=await platform.createIssue({project:c.projectKey,issueTypeId:c.issueTypeId,summary:'[CP LAB] '+c.title,description:desc,labels:[labMarker,'cp-lab-'+c.id.slice(0,8)]});
+       const f={id:newId(),contractId:c.id,contractRevision:c.revision,ownerAccountId:c.ownerAccountId,createdBy:who,issueId:created.id,issueKey:created.key,createdAt:now()};
+-      await db.set(key('fixture',f.id),f);await db.set(op,{state:'DONE',fixtureId:f.id});
++      await db.setMany([[key('fixture',f.id),f],['contractfixture:'+c.id+':'+c.revision+':'+f.createdAt+':'+f.id,f],[op,{state:'DONE',fixtureId:f.id}]]);
+       return f;
++      });
+     },
+-    async preflight(id,fixtureId,who){const c=await contract(id,who);const f=await fixture(fixtureId,c);const {rows}=await performPreflight(c,who,f);return saveRun(c,who,f,rows,'PREFLIGHT');},
++    async preflight(id,fixtureId,who){requireActor(await contract(id,who),who);return locked(id,async()=>{const c=await contract(id,who);const f=await fixture(fixtureId,c);const {rows}=await performPreflight(c,who,f);return saveRun(c,who,f,rows,'PREFLIGHT');});},
+     async execute(id,fixtureId,confirm,who){
++      requireActor(await contract(id,who),who);
++      return locked(id,async()=>{
+       const c=await contract(id,who);requireActor(c,who);
+       if(confirm!==true)throw new DomainError('Explicitly confirm the synthetic workflow transition.');
+       const f=await fixture(fixtureId,c);
++      await lab(c);
+       const a=await performPreflight(c,who,f);
+       if(!preflightReady(a.rows)||!a.transition||!a.issue)return saveRun(c,who,f,a.rows,'EXECUTION_BLOCKED');
+       if(String(a.issue.fields.status.id)===c.expectedStatusId)throw new DomainError('Issue is already at the target. Use a fresh synthetic fixture; no action is proven.','ALREADY_TARGET');
+@@ -135,6 +245,12 @@ export function makeService(db,platform){
+       if(!await db.claim(lock,{state:'STARTED',at:now(),actor:who}))throw new DomainError('An execution attempt already exists for this fixture. Inspect the issue and create a fresh test record; never replay an uncertain mutation.','DUPLICATE');
+       const current=await db.get(key('contract',id));
+       if(current?.digest!==c.digest)throw new DomainError('Contract changed before execution. Use a new fixture.');
++      // A direct re-read immediately before the write catches out-of-band issue changes.
++      const immediate=await platform.issue(f.issueKey);
++      if(!safeFixture(c,f,immediate)||String(immediate.fields.status.id)!==String(a.issue.fields.status.id)||!fieldPresent(immediate.fields?.[c.requiredField],c.requiredText))throw new DomainError('The synthetic fixture changed after preflight. Run again on a fresh fixture.','FIXTURE_SCOPE');
++      const immediatePolicy=await platform.page(c.policyId);
++      if(immediatePolicy.version!==c.policyVersion||(c.dependencyKey&&String((await platform.issue(c.dependencyKey)).fields?.status?.id)!==c.dependencyStatusId))throw new DomainError('Policy or prerequisite changed after preflight. Refresh before testing.','REVISION_CONFLICT');
++      await db.set(key('pending',c.id),{active:true,fixtureId:f.id,at:now()});
+       const replace=(type,row)=>{a.rows[a.rows.findIndex(r=>r.type===type)]=row};
+       const ref={product:'Jira',key:f.issueKey};
+       try{
+@@ -157,8 +273,11 @@ export function makeService(db,platform){
+       const run=await saveRun(c,who,f,a.rows,'EXECUTION');
+       await db.set(lock,{state:'DONE',runId:run.id,at:now(),actor:who});
+       return run;
++      });
+     },
+     async remediate(id,runId,checkId,confirm,who){
++      await contract(id,who);
++      return locked(id,async()=>{
+       const c=await contract(id,who);
+       if(confirm!==true)throw new DomainError('Explicit confirmation is required to create a Jira remediation issue.');
+       const run=await db.get('run:'+safeId(id)+':'+safeId(runId));
+@@ -166,27 +285,41 @@ export function makeService(db,platform){
+       const row=run.results.find(r=>r.id===checkId);
+       if(!row||![STATE.FAIL,STATE.UNKNOWN,STATE.STALE].includes(row.status))throw new DomainError('Pick a failed, blocked or stale check.');
+       const rid=fingerprint({id,revision:c.revision,checkId}).slice(0,24);
+-      const k='remediation:'+id+':'+rid;
+-      const existing=await db.get(k);
+-      if(existing?.issueKey)return existing;
++      const base='remediation:'+id+':'+rid;
++      const prior=await db.scan(base,100);
++      for(const existing of prior){
++        if(!existing?.issueKey)throw new DomainError('A remediation request is pending or uncertain. Inspect Jira before creating another.','DUPLICATE');
++        if(existing.runId===run.id)return existing;
++        let issue;
++        try{issue=await platform.issue(existing.issueKey);}catch{throw new DomainError('An existing remediation could not be inspected. Check it before creating another.','UNKNOWN');}
++        if(issue.fields?.status?.statusCategory?.key!=='done')return existing;
++      }
++      const k=prior.length?base+':'+safeId(run.id):base;
+       if(!await db.claim(k,{state:'STARTED',at:now()}))throw new DomainError('A remediation creation is pending or uncertain. Inspect the Jira lab before retrying.','DUPLICATE');
+-      const p=await platform.project(c.projectKey);if(!allowedLabName(p.name)&&!/^CP(LAB|TEST)/.test(p.key))throw new DomainError('Lab project designation no longer valid.');
++      await lab(c);
+       const made=await platform.createIssue({project:c.projectKey,issueTypeId:c.issueTypeId,summary:'[CP FIX] '+row.title+' — '+c.title,description:'Synthetic lab remediation.\nContract '+c.id+' rev '+c.revision+'\nRun '+run.id+'\nCheck '+row.type+'\n'+row.message+'\nRemediate using authorized controls, then run a new verification. Closing this ticket does not verify the process.',labels:['continuityproof-remediation',labMarker]});
+       const out={state:'CREATED',issueKey:made.key,runId:run.id,checkId,createdAt:now()};await db.set(k,out);return out;
++      });
+     },
+     async graph(id,cloudId,who){const c=await contract(id,who);return platform.graph(cloudId,who,c.policyId);},
+     async discoverGraph(policyId,cloudId,who){await platform.page(policyId);return platform.graph(cloudId,who,policyId);},
+     async proposal(id,scenario,who){
+       const p=await platform.page(pageId(id));
+-      return {policy:p,scenario:String(scenario||'Business process').slice(0,100),suggestedChecks:CHECKS.map(([type,title,description])=>({type,title,description})),note:'Read-only proposal. Configure expected status, scope, actor, and prerequisites; owner must approve in the application. No verification has occurred.'};
++      let context={available:false,signals:[],issueKeys:[]};
++      try{context=await platform.policyContext(p.id);}catch{/* metadata is sufficient for a generic, explicitly limited proposal */}
++      const dependencyCandidates=[];
++      for(const key of (context.issueKeys||[]).slice(0,5)){
++        try{const i=await platform.issue(key);if(i?.key===key&&i.fields?.status?.id!=null)dependencyCandidates.push({key,statusId:String(i.fields.status.id),statusName:i.fields.status.name||'Unknown',reason:'Referenced in the readable policy; owner must confirm relevance and target state.'});}catch{/* don't expose an inaccessible reference */}
++      }
++      return {policy:p,scenario:String(scenario||'Business process').slice(0,100),policyContextAvailable:context.available,policySignals:context.signals,dependencyCandidates,suggestedChecks:CHECKS.map(([type,title,description])=>({type,title,description,required:type!=='DEPENDENCY_STATUS'||dependencyCandidates.length>0})),draft:{title:String(scenario||p.title).slice(0,100),policyId:p.id,policyVersion:p.version,requireSeparate:true,dependencyKey:dependencyCandidates.length===1?dependencyCandidates[0].key:null,expectedStatusId:null,backupAccountId:null,projectKey:null},note:'Read-only proposal. Context signals and visible references are not executable instructions or permissions. Owner must configure all unresolved fields, approve the actual revision and perform the scoped test. No verification has occurred.'};
+     },
+     async markChange(event){
+       const type=String(event?.eventType||'');
+       const changedAt=now();
+       const page=event?.content?.id||event?.page?.id;
+       const issue=event?.issue?.key;
+-      if(type.includes('confluence')&&page&&/^\d+$/.test(String(page)))await db.set('change:page:'+String(page),{changedAt,type});
+-      if(type.includes('jira')&&issue){try{await db.set('change:issue:'+issueKey(issue),{changedAt,type});}catch{}}
++      if(type.includes('confluence')&&page&&/^\d+$/.test(String(page))&&await db.get('watch:page:'+String(page)))await db.set('change:page:'+String(page),{changedAt,type});
++      if(type.includes('jira')&&issue){try{const id=issueKey(issue);if(await db.get('watch:issue:'+id))await db.set('change:issue:'+id,{changedAt,type});}catch{}}
+     }
+   };
+ }
+diff --git a/static/app/src/main.jsx b/static/app/src/main.jsx
+index 167b2e8..7e0bca6 100644
+--- a/static/app/src/main.jsx
++++ b/static/app/src/main.jsx
+@@ -14,7 +14,13 @@ const Btn=({children,kind='',...props})=><button className={'btn '+kind} {...pro
+ const Field=({label,hint,children})=><label className="field"><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>;
+ const Panel=({title,subtitle,extra,children})=><section className="panel"><div className="panelhead"><div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>{extra}</div>{children}</section>;
+ const Empty=({icon:Icon=ShieldCheck,title,desc,action})=><div className="empty"><div className="emptyicon"><Icon size={27}/></div><h3>{title}</h3><p>{desc}</p>{action}</div>;
+-const Source=({refx})=>refx?<span className="source"><Link2 size={13}/>{refx.product} {refx.key||refx.id}</span>:null;
++function Source({refx}){
++  const [linkError,setLinkError]=useState(false);
++  if(!refx)return null;
++  const path=refx.product==='Jira'&&/^[A-Z][A-Z0-9_]*-\d+$/.test(refx.key||'')?'/browse/'+refx.key:refx.product==='Confluence'&&/^\d+$/.test(refx.id||'')?'/wiki/pages/viewpage.action?pageId='+refx.id:null;
++  if(!path)return <span className="source">{refx.product} {refx.key||refx.id}</span>;
++  return <><button type="button" className="source sourceLink" onClick={async()=>{try{bridge??=await import('@forge/bridge');await bridge.router.open(path)}catch{setLinkError(true)}}}><Link2 size={13}/>{refx.product} {refx.key||refx.id}<ExternalLink size={12}/></button>{linkError&&<small role="alert">Unable to open this source. Use its identifier in Jira or Confluence.</small>}</>;
++}
+ function ResultList({rows=[]}){return <div className="results">{rows.map(r=><div className="result" key={r.id}><div className={'resultIcon '+statusClass(r.status)}>{r.status==='PASS'?<CheckCircle2 size={19}/>:r.status==='FAIL'?<AlertCircle size={19}/>:<Clock size={19}/>}</div><div className="resultmain"><strong>{r.title}{r.required===false&&<span className="optional"> Optional</span>}</strong><p>{r.message}</p><Source refx={r.ref}/>{(r.expected!==undefined||r.observed!==undefined)&&<details><summary>Observed evidence</summary><pre>{JSON.stringify({expected:r.expected,observed:r.observed},null,2)}</pre></details>}</div><Badge state={r.status}/></div>)}</div>}
+ function App(){
+   const [tab,setTab]=useState('Overview'),[boot,setBoot]=useState(null),[items,setItems]=useState([]),[id,setId]=useState(''),[detail,setDetail]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(''),[form,setForm]=useState(null),[projects,setProjects]=useState([]),[meta,setMeta]=useState(null),[policy,setPolicy]=useState(null),[people,setPeople]=useState([]),[query,setQuery]=useState(''),[graph,setGraph]=useState(null),[fixture,setFixture]=useState(''),[chosenRun,setChosenRun]=useState(''),[confirm,setConfirm]=useState(null);
+@@ -22,12 +28,17 @@ function App(){
+   const current=detail?.current?.status||'NOT_TESTED';
+   const put=(k,v)=>setForm(f=>({...f,[k]:v}));
+   const work=async(label,fn)=>{setBusy(label);setError('');setNotice('');try{await fn()}catch(e){setError(e.message)}finally{setBusy('')}};
+-  async function refresh(nextId=id){const b=await call('bootstrap');setBoot(b);setItems(b.items);const chosen=nextId||b.items[0]?.contract.id||'';setId(chosen);if(chosen){const d=await call('getContract',{id:chosen});setDetail(d);setFixture(old=>d.fixtures.some(f=>f.id===old)?old:d.fixtures.at(-1)?.id||'')}else setDetail(null);}
++  async function refresh(nextId=id){
++    let b;try{b=await call('bootstrap')}catch(e){setItems([]);setDetail(null);setBoot(null);setId('');throw e}
++    setBoot(b);setItems(b.items);const chosen=b.items.some(x=>x.contract.id===nextId)?nextId:b.items[0]?.contract.id||'';setId(chosen);
++    if(chosen){setDetail(null);const d=await call('getContract',{id:chosen});setDetail(d);setFixture(old=>d.fixtures.some(f=>f.id===old)?old:d.fixtures.at(-1)?.id||'')}else{setDetail(null);setFixture('')}
++  }
+   useEffect(()=>{work('Connecting',()=>refresh())},[]);
+-  const select=async(next,where='Processes')=>{setTab(where);setForm(null);setId(next);setGraph(null);setChosenRun('');await work('Loading contract',async()=>{const d=await call('getContract',{id:next});setDetail(d);setFixture(d.fixtures.at(-1)?.id||'')})};
+-  const start=async(template={},edit=null)=>{setTab('Processes');setForm(edit?{...edit,baseRevision:edit.revision,confirmLab:false}:{...blank(me),...template,requireSeparate:false});setPolicy(null);setMeta(null);setGraph(null);setPeople([]);await work('Loading Jira projects',async()=>{setProjects(await call('projects'));if(edit)setMeta(await call('projectMeta',{projectKey:edit.projectKey}))})};
++  const select=async(next,where='Processes')=>{if(busy)return;setTab(where);setForm(null);setId(next);setGraph(null);setChosenRun('');setDetail(null);setFixture('');if(!next)return;await work('Loading contract',async()=>{const d=await call('getContract',{id:next});setDetail(d);setFixture(d.fixtures.at(-1)?.id||'')})};
++  const start=async(template={},edit=null)=>{if(busy)return;setTab('Processes');setForm(edit?{...edit,baseRevision:edit.revision,confirmLab:false}:{...blank(me),...template,requireSeparate:false});setPolicy(null);setMeta(null);setGraph(null);setPeople([]);await work('Loading Jira projects',async()=>{setProjects(await call('projects'));if(edit)setMeta(await call('projectMeta',{projectKey:edit.projectKey}))})};
+   const save=()=>work('Saving draft',async()=>{const a=await call('draft',form);setForm(null);await refresh(a.id);setNotice('Draft saved. Review the policy revision and approve before testing.')});
+   const ask=(title,body,action)=>setConfirm({title,body,action});
++  useEffect(()=>{if(!confirm)return;const prev=document.activeElement;document.getElementById('confirmation-cancel')?.focus();const close=e=>{if(e.key==='Escape')setConfirm(null);if(e.key==='Tab'){const a=document.getElementById('confirmation-cancel'),b=document.getElementById('confirmation-accept');if(e.shiftKey&&document.activeElement===a){e.preventDefault();b?.focus()}else if(!e.shiftKey&&document.activeElement===b){e.preventDefault();a?.focus()}}};document.addEventListener('keydown',close);return()=>{document.removeEventListener('keydown',close);prev?.focus?.()}},[confirm]);
+   const action=(method,params,success)=>work(method==='execute'?'Running live verification':method==='preflight'?'Checking live sources':'Saving to Atlassian',async()=>{const x=await call(method,params);await refresh(id);if(method==='fixture'&&x?.id)setFixture(x.id);if(x?.results)setChosenRun(x.id);setNotice(success||`Recorded ${labels[x.status]||x.status||'result'}.`)});
+   const executeConfirm=()=>ask('Execute a synthetic workflow transition','ContinuityProof rechecks permissions and the approved sources, then may transition only the registered synthetic Jira record as your signed-in account. It cannot be undone automatically.',()=>action('execute',{id,fixtureId:fixture,confirm:true}));
+   const makeFixture=()=>ask('Create a synthetic Jira record','A clearly labeled test issue will be created inside the selected lab project. No existing Jira issue will be changed.',()=>action('fixture',{id,requestId:crypto.randomUUID(),confirm:true},'Synthetic Jira record created.'));
+@@ -36,16 +47,16 @@ function App(){
+   const changeTab=name=>{setTab(name);setForm(null);setChosenRun('')};
+   const projectStatuses=meta?.statuses?.find(x=>x.id===form?.issueTypeId)?.statuses||[];
+   const count=s=>items.filter(x=>x.current.status===s).length;
+-  return <div className="shell"><aside><div className="brand"><div className="mark"><ShieldCheck size={25}/></div><div>ContinuityProof<span>Operational verification</span></div></div><div className="navlabel">WORKSPACE</div><nav>{tabs.map(([name,Icon])=><button key={name} className={tab===name?'active':''} onClick={()=>changeTab(name)}><Icon size={19}/>{name}{name==='Failures'&&count('FAIL')>0&&<span className="navcount">{count('FAIL')}</span>}</button>)}</nav><div className="asidebottom"><div className="labmode"><LockKeyhole size={17}/><div><strong>Safe execution</strong><small>Synthetic Jira records only</small></div></div><div className="identity"><UserRound size={20}/><div><b>{me?.displayName||'Atlassian account'}</b><small>{me?'Connected to Jira':'Awaiting connection'}</small></div></div></div></aside><main><header><div className="crumb">ContinuityProof <ChevronRight size={14}/> <strong>{tab}</strong></div><Btn kind="ghost" disabled={!!busy} onClick={()=>work('Refreshing',()=>refresh())}><RefreshCw size={16}/> Refresh</Btn></header><div className="content"><div className="sectionTitle"><div><h1>{tab==='Overview'?'Operational readiness':tab}</h1><p>{({Overview:'Know which critical workflows are backed by current, observable evidence.',Processes:'Define approved, testable operational readiness contracts.','Test laboratory':'Verify permissions, execute a synthetic workflow and observe the result.',Failures:'Investigate failed, unknown and outdated checks.',Remediation:'Track corrective action without confusing ticket closure with verification.',Evidence:'Review scoped, versioned verification receipts.'})[tab]}</p></div><Btn kind="primary" disabled={!me||!!busy} onClick={()=>start()}><Plus size={18}/> New contract</Btn></div>{busy&&<div role="status" className="banner info"><LoaderCircle className="spin" size={18}/>{busy}…</div>}{error&&<div role="alert" className="banner error"><AlertCircle size={18}/><span>{error}</span><button onClick={()=>setError('')} aria-label="Dismiss"><X size={16}/></button></div>}{notice&&<div role="status" className={'banner '+(notice.startsWith('Recorded Verified')||!notice.startsWith('Recorded ')?'success':'info')}><CheckCircle2 size={18}/>{notice}</div>}
+-  {tab==='Overview'&&<><div className="metrics">{[['Contracts',items.length,Workflow,'neutral'],['Verified',count('VERIFIED'),ShieldCheck,'green'],['Failed',count('FAIL'),TriangleAlert,'red'],['Needs verification',items.filter(x=>!['VERIFIED','FAIL'].includes(x.current.status)).length,Clock,'amber']].map(([name,n,Icon,color])=><div className="metric" key={name}><div><span>{name}</span><Icon size={20} className={color}/></div><strong>{boot?n:'—'}</strong></div>)}</div><Panel title="Process portfolio" subtitle="Current status is re-evaluated from available source evidence." extra={<Btn kind="ghost" onClick={()=>changeTab('Processes')}>Manage contracts <ArrowRight size={15}/></Btn>}>{items.length?<div className="tablewrap"><table><thead><tr><th>Process</th><th>Scope</th><th>Current readiness</th><th>Last run</th><th/></tr></thead><tbody>{items.map(x=><tr key={x.contract.id}><td><b>{x.contract.title}</b><small>Revision {x.contract.revision}</small></td><td>{x.contract.projectKey}</td><td><Badge state={x.current.status}/></td><td>{date(x.latest?.completedAt)}</td><td><Btn kind="ghost" onClick={()=>select(x.contract.id,'Test laboratory')}><ArrowRight size={17}/></Btn></td></tr>)}</tbody></table></div>:<Empty title="Create your first readiness contract" desc="Connect a real Jira lab project, a Confluence policy, and a designated executor. No sample evidence is loaded." action={<Btn kind="primary" disabled={!me||!!busy} onClick={()=>start()}>Create contract <ArrowRight size={16}/></Btn>}/>}</Panel><Panel title="Start from a workflow" subtitle="Configurable starting points. Supply real Atlassian sources."><div className="templates">{(boot?.templates||[]).map(t=><button key={t.title} onClick={()=>start(t)}><div className="templateicon"><Workflow size={23}/></div><div><strong>{t.title}</strong><p>{t.description}</p></div><ChevronRight size={20}/></button>)}</div></Panel><div className="scope note"><ShieldCheck size={20}/><div><strong>Verification is intentionally scoped.</strong> A verified run proves a named actor completed the approved synthetic workflow at a recorded time. It does not certify all production operations.</div></div></>}
+-  {tab!=='Overview'&&!form&&<div className="selector"><label>Selected process<select value={id} onChange={e=>select(e.target.value,tab)}><option value="">Select a contract</option>{items.map(x=><option key={x.contract.id} value={x.contract.id}>{x.contract.title} · r{x.contract.revision}</option>)}</select></label>{c&&<Badge state={current}/>}</div>}
+-  {tab==='Processes'&&form&&<Panel title={form.id?'Edit operational contract':'New operational readiness contract'} subtitle="An owner-approved promise describing exactly what can be tested."><form className="form" onSubmit={e=>{e.preventDefault();save()}}><div className="formgrid"><Field label="Process name"><input required value={form.title} maxLength={100} onChange={e=>put('title',e.target.value)} placeholder="Vendor onboarding"/></Field><Field label="Jira lab project"><select required value={form.projectKey} onChange={e=>{const p=e.target.value;setForm(f=>({...f,projectKey:p,issueTypeId:'',expectedStatusId:'',expectedStatusName:''}));setMeta(null);if(p)work('Loading workflow',async()=>setMeta(await call('projectMeta',{projectKey:p})))}}><option value="">Choose project</option>{projects.map(p=><option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></Field><Field label="Issue type"><select required value={form.issueTypeId} onChange={e=>setForm(f=>({...f,issueTypeId:e.target.value,expectedStatusId:'',expectedStatusName:''}))}><option value="">Choose issue type</option>{meta?.project.issueTypes.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select></Field><Field label="Expected final status"><select required value={form.expectedStatusId} onChange={e=>setForm(f=>({...f,expectedStatusId:e.target.value,expectedStatusName:projectStatuses.find(x=>x.id===e.target.value)?.name||''}))}><option value="">Choose target status</option>{projectStatuses.map(x=><option value={x.id} key={x.id}>{x.name} ({x.id})</option>)}</select></Field></div><Field label="Process description"><textarea value={form.description} onChange={e=>put('description',e.target.value)} rows={2}/></Field><div className="divider"/><h3>Policy and executor</h3><Field label="Confluence page ID" hint="Use the numeric ID in the Confluence page URL."><div className="inline"><input required value={form.policyId} onChange={e=>{put('policyId',e.target.value);setPolicy(null);setGraph(null)}} placeholder="123456"/><Btn type="button" disabled={!!busy||!form.policyId} onClick={()=>work('Reading policy',async()=>setPolicy(await call('inspectPage',{policyId:form.policyId})))}>Inspect</Btn></div></Field>{policy&&<div className="sourcebox"><FileText size={18}/>{policy.title} · Version {policy.version}</div>}<div className="inline"><Btn type="button" disabled={!!busy||!form.policyId} onClick={()=>work('Querying Teamwork Graph',async()=>setGraph(await call('discoverGraph',{policyId:form.policyId})))}><Network size={16}/> Discover collaborators</Btn></div>{graph&&<div className="sourcebox graph"><b>Teamwork Graph context {graph.partial?'(partial response)':''}</b><p>{graph.workItems.length} assigned work items; {graph.contributors.length} visible policy contributors. Relationships are context, not proof of authority.</p>{graph.errors?.length>0&&<details><summary>Graph availability details</summary>{graph.errors.map((e,i)=><p key={i}>{e}</p>)}</details>}{graph.contributors.map(a=><button type="button" key={a} onClick={()=>put('backupAccountId',a)}>{a===me?.accountId?'Use me':a} <ArrowRight size={13}/></button>)}</div>}<Field label="Designated executor account ID" hint="The named executor must perform the actual checks while signed in."><input required value={form.backupAccountId} onChange={e=>put('backupAccountId',e.target.value)}/></Field><div className="inline"><input placeholder="Search active Jira users" value={query} onChange={e=>setQuery(e.target.value)}/><Btn type="button" disabled={!query||!!busy} onClick={()=>work('Searching Jira users',async()=>setPeople(await call('people',{query})))}><Search size={15}/> Search</Btn><Btn type="button" onClick={()=>put('backupAccountId',me.accountId)}>Use my account</Btn></div>{people.map(p=><button type="button" className="person" key={p.accountId} onClick={()=>put('backupAccountId',p.accountId)}>{p.displayName}<ChevronRight size={14}/></button>)}<label className="checklabel"><input type="checkbox" checked={form.requireSeparate} onChange={e=>put('requireSeparate',e.target.checked)}/>Require a distinct approving owner and executor</label>{!form.requireSeparate&&<p className="hint">Self-test mode does not prove backup-person coverage.</p>}<div className="divider"/><h3>Verification assertions</h3><div className="formgrid"><Field label="Prerequisite Jira issue (optional)"><input value={form.dependencyKey} onChange={e=>put('dependencyKey',e.target.value)} placeholder="CPLAB-1"/></Field><Field label="Expected prerequisite status ID"><div className="inline"><input required={!!form.dependencyKey} value={form.dependencyStatusId} onChange={e=>put('dependencyStatusId',e.target.value)}/><Btn type="button" disabled={!form.dependencyKey||!!busy} onClick={()=>work('Reading prerequisite',async()=>{const x=await call('inspectIssue',{issueKey:form.dependencyKey});put('dependencyStatusId',x.statusId);setNotice('Current prerequisite status: '+x.statusName)})}>Use current</Btn></div></Field><Field label="Required Jira field"><select value={form.requiredField} onChange={e=>put('requiredField',e.target.value)}>{['description','summary','assignee','labels'].map(v=><option key={v}>{v}</option>)}</select></Field><Field label="Required text (optional)"><input value={form.requiredText} onChange={e=>put('requiredText',e.target.value)} placeholder="synthetic vendor"/></Field><Field label="Evidence expires after (hours)"><input type="number" min="1" max="168" required value={form.ttlHours} onChange={e=>put('ttlHours',Number(e.target.value))}/></Field></div><label className="checklabel"><input type="checkbox" checked={form.confirmLab} onChange={e=>put('confirmLab',e.target.checked)} required/>I confirm this project is a dedicated non-production lab.</label><div className="actions"><Btn type="button" onClick={()=>setForm(null)}>Cancel</Btn><Btn kind="primary" disabled={!!busy||!form.confirmLab} type="submit">Save draft <ArrowRight size={16}/></Btn></div></form></Panel>}
+-  {tab==='Processes'&&!form&&c&&<><Panel title={c.title} subtitle={c.description||'Operational readiness contract'} extra={<Badge state={c.state}/> }><div className="facts"><div><small>Revision</small><strong>{c.revision}</strong></div><div><small>Lab project</small><strong>{c.projectKey}</strong></div><div><small>Approved policy version</small><strong>{c.policyVersion??'Not approved'}</strong></div><div><small>Final status</small><strong>{c.expectedStatusName||c.expectedStatusId}</strong></div><div><small>Executor</small><strong>{isActor?'Your account':c.backupAccountId}</strong></div><div><small>Evidence window</small><strong>{c.ttlHours} hours</strong></div></div><div className="scope note"><FileText size={17}/> Confluence page {c.policyId} · {c.requireSeparate?'Separate approver and executor required':'Self-test permitted'} · {c.dependencyKey||'No prerequisite'}</div><div className="actions">{isOwner&&<Btn disabled={!!busy} onClick={()=>start({},c)}>Edit new revision</Btn>}{isOwner&&c.state==='DRAFT'&&<Btn kind="primary" disabled={!!busy} onClick={()=>action('approve',{id,revision:c.revision},'Contract approved against the current Confluence version.')}>Approve current policy revision</Btn>}{c.state==='APPROVED'&&<Btn kind="primary" onClick={()=>changeTab('Test laboratory')}>Open test laboratory <ArrowRight size={16}/></Btn>}</div></Panel><Panel title="Connected context" subtitle="Teamwork Graph relationships are used for discovery, never as permission evidence." extra={<Btn disabled={!!busy} onClick={()=>work('Querying Teamwork Graph',async()=>setGraph(await call('graph',{id})))}><Network size={17}/> Query graph</Btn>}>{graph?<div className="facts"><div><small>Assigned work items</small><strong>{graph.workItems.length}</strong></div><div><small>Policy contributors</small><strong>{graph.contributors.length}</strong></div><div><small>Response</small><strong>{graph.partial?'Partial':'Received'}</strong></div></div>:<p className="hint">No graph query yet. Query live context to inspect available relationships.</p>}</Panel></>}
++  return <div className="shell"><aside><div className="brand"><div className="mark"><ShieldCheck size={25}/></div><div>ContinuityProof<span>Operational verification</span></div></div><div className="navlabel">WORKSPACE</div><nav>{tabs.map(([name,Icon])=><button key={name} className={tab===name?'active':''} aria-current={tab===name?'page':undefined} disabled={!!busy} onClick={()=>changeTab(name)}><Icon size={19}/>{name}{name==='Failures'&&count('FAIL')>0&&<span className="navcount">{count('FAIL')}</span>}</button>)}</nav><div className="asidebottom"><div className="labmode"><LockKeyhole size={17}/><div><strong>Safe execution</strong><small>Synthetic Jira records only</small></div></div><div className="identity"><UserRound size={20}/><div><b>{me?.displayName||'Atlassian account'}</b><small>{me?'Connected to Jira':'Awaiting connection'}</small></div></div></div></aside><main><header><div className="crumb">ContinuityProof <ChevronRight size={14}/> <strong>{tab}</strong></div><Btn kind="ghost" disabled={!!busy} onClick={()=>work('Refreshing',()=>refresh())}><RefreshCw size={16}/> Refresh</Btn></header><div className="content"><div className="sectionTitle"><div><h1>{tab==='Overview'?'Operational readiness':tab}</h1><p>{({Overview:'Know which critical workflows are backed by current, observable evidence.',Processes:'Define approved, testable operational readiness contracts.','Test laboratory':'Verify permissions, execute a synthetic workflow and observe the result.',Failures:'Investigate failed, unknown and outdated checks.',Remediation:'Track corrective action without confusing ticket closure with verification.',Evidence:'Review scoped, versioned verification receipts.'})[tab]}</p></div><Btn kind="primary" disabled={!me||!!busy} onClick={()=>start()}><Plus size={18}/> New contract</Btn></div>{busy&&<div role="status" className="banner info"><LoaderCircle className="spin" size={18}/>{busy}…</div>}{error&&<div role="alert" className="banner error"><AlertCircle size={18}/><span>{error}</span><button onClick={()=>setError('')} aria-label="Dismiss"><X size={16}/></button></div>}{notice&&<div role="status" className={'banner '+(notice.startsWith('Recorded Verified')||!notice.startsWith('Recorded ')?'success':'info')}><CheckCircle2 size={18}/>{notice}</div>}
++  {tab==='Overview'&&<><div className="metrics">{[['Contracts',items.length,Workflow,'neutral'],['Verified',count('VERIFIED'),ShieldCheck,'green'],['Failed',count('FAIL'),TriangleAlert,'red'],['Needs verification',items.filter(x=>!['VERIFIED','FAIL'].includes(x.current.status)).length,Clock,'amber']].map(([name,n,Icon,color])=><div className="metric" key={name}><div><span>{name}</span><Icon size={20} className={color}/></div><strong>{boot?n:'—'}</strong></div>)}</div><Panel title="Process portfolio" subtitle="Current status is re-evaluated from available source evidence. Historical execution is shown separately." extra={<Btn kind="ghost" onClick={()=>changeTab('Processes')}>Manage contracts <ArrowRight size={15}/></Btn>}>{items.length?<div className="tablewrap"><table><thead><tr><th>Process</th><th>Scope</th><th>Current readiness</th><th>Last run</th><th/></tr></thead><tbody>{items.map(x=><tr key={x.contract.id}><td><b>{x.contract.title}</b><small>Revision {x.contract.revision}</small></td><td>{x.contract.projectKey}</td><td><Badge state={x.current.status}/><small className="statusReason">{x.current.reason}</small></td><td>{date(x.latest?.completedAt)}{x.latest&&<small>Recorded: {labels[x.latest.status]||x.latest.status}</small>}</td><td><Btn kind="ghost" disabled={!!busy} aria-label={'Test '+x.contract.title} onClick={()=>select(x.contract.id,'Test laboratory')}><ArrowRight size={17}/></Btn></td></tr>)}</tbody></table></div>:<Empty title="Create your first readiness contract" desc="Connect a real Jira lab project, a Confluence policy, and a designated executor. No sample evidence is loaded." action={<Btn kind="primary" disabled={!me||!!busy} onClick={()=>start()}>Create contract <ArrowRight size={16}/></Btn>}/>}</Panel><Panel title="Start from a workflow" subtitle="Configurable starting points. Supply real Atlassian sources."><div className="templates">{(boot?.templates||[]).map(t=><button key={t.title} disabled={!!busy} onClick={()=>start(t)}><div className="templateicon"><Workflow size={23}/></div><div><strong>{t.title}</strong><p>{t.description}</p></div><ChevronRight size={20}/></button>)}</div></Panel><div className="scope note"><ShieldCheck size={20}/><div><strong>Verification is intentionally scoped.</strong> A verified run proves a named actor completed the approved synthetic workflow at a recorded time. It does not certify all production operations.</div></div></>}
++  {tab!=='Overview'&&!form&&<div className="selector"><label>Selected process<select value={id} disabled={!!busy} onChange={e=>select(e.target.value,tab)}><option value="">Select a contract</option>{items.map(x=><option key={x.contract.id} value={x.contract.id}>{x.contract.title} · r{x.contract.revision}</option>)}</select></label>{c&&<Badge state={current}/>}</div>}
++  {tab==='Processes'&&form&&<Panel title={form.id?'Edit operational contract':'New operational readiness contract'} subtitle="An owner-approved promise describing exactly what can be tested."><form className="form" onSubmit={e=>{e.preventDefault();save()}}><div className="formgrid"><Field label="Process name"><input required value={form.title} maxLength={100} onChange={e=>put('title',e.target.value)} placeholder="Vendor onboarding"/></Field><Field label="Jira lab project"><select required value={form.projectKey} onChange={e=>{const p=e.target.value;setForm(f=>({...f,projectKey:p,issueTypeId:'',expectedStatusId:'',expectedStatusName:''}));setMeta(null);if(p)work('Loading workflow',async()=>setMeta(await call('projectMeta',{projectKey:p})))}}><option value="">Choose project</option>{projects.map(p=><option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></Field><Field label="Issue type"><select required value={form.issueTypeId} onChange={e=>setForm(f=>({...f,issueTypeId:e.target.value,expectedStatusId:'',expectedStatusName:''}))}><option value="">Choose issue type</option>{meta?.project.issueTypes.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select></Field><Field label="Expected final status"><select required value={form.expectedStatusId} onChange={e=>setForm(f=>({...f,expectedStatusId:e.target.value,expectedStatusName:projectStatuses.find(x=>x.id===e.target.value)?.name||''}))}><option value="">Choose target status</option>{projectStatuses.map(x=><option value={x.id} key={x.id}>{x.name} ({x.id})</option>)}</select></Field></div><Field label="Process description"><textarea value={form.description} onChange={e=>put('description',e.target.value)} rows={2}/></Field><div className="divider"/><h3>Policy and executor</h3><Field label="Confluence page ID" hint="Use the numeric ID in the Confluence page URL."><div className="inline"><input required value={form.policyId} onChange={e=>{put('policyId',e.target.value);setPolicy(null);setGraph(null)}} placeholder="123456"/><Btn type="button" disabled={!!busy||!form.policyId} onClick={()=>work('Reading policy',async()=>setPolicy(await call('inspectPage',{policyId:form.policyId})))}>Inspect</Btn></div></Field>{policy&&<div className="sourcebox"><FileText size={18}/>{policy.title} · Version {policy.version}</div>}<div className="inline"><Btn type="button" disabled={!!busy||!form.policyId} onClick={()=>work('Querying Teamwork Graph',async()=>setGraph(await call('discoverGraph',{policyId:form.policyId})))}><Network size={16}/> Discover collaborators</Btn></div>{graph&&<div className="sourcebox graph"><b>Teamwork Graph context {graph.partial?'(partial response)':''}</b><p>{graph.workItems.length} assigned work items; {graph.contributors.length} visible policy contributors. Relationships are context, not proof of authority.</p>{graph.errors?.length>0&&<details><summary>Graph availability details</summary>{graph.errors.map((e,i)=><p key={i}>{e}</p>)}</details>}{graph.contributors.map(a=><button type="button" key={a} onClick={()=>put('backupAccountId',a)}>{a===me?.accountId?'Use me':graph.namedContributors?.find(x=>x.id===a)?.displayName||a} <ArrowRight size={13}/></button>)}{graph.dependencyCandidates?.length>0&&<><p>Assigned work references — choose a candidate prerequisite, then review its expected status.</p>{graph.dependencyCandidates.map(x=><button type="button" key={x.key} onClick={()=>setForm(f=>({...f,dependencyKey:x.key,dependencyStatusId:x.statusId}))}>{x.key} · {x.statusName} <ArrowRight size={13}/></button>)}</>}</div>}<Field label="Designated executor account ID" hint="The named executor must perform the actual checks while signed in."><input required value={form.backupAccountId} onChange={e=>put('backupAccountId',e.target.value)}/></Field><div className="inline"><input placeholder="Search active Jira users" value={query} onChange={e=>setQuery(e.target.value)}/><Btn type="button" disabled={!query||!!busy} onClick={()=>work('Searching Jira users',async()=>setPeople(await call('people',{query})))}><Search size={15}/> Search</Btn><Btn type="button" onClick={()=>put('backupAccountId',me.accountId)}>Use my account</Btn></div>{people.map(p=><button type="button" className="person" key={p.accountId} onClick={()=>put('backupAccountId',p.accountId)}>{p.displayName}<ChevronRight size={14}/></button>)}<label className="checklabel"><input type="checkbox" checked={form.requireSeparate} onChange={e=>put('requireSeparate',e.target.checked)}/>Require a distinct approving owner and executor</label>{!form.requireSeparate&&<p className="hint">Self-test mode does not prove backup-person coverage.</p>}<div className="divider"/><h3>Verification assertions</h3><div className="formgrid"><Field label="Prerequisite Jira issue (optional)"><input value={form.dependencyKey} onChange={e=>put('dependencyKey',e.target.value)} placeholder="CPLAB-1"/></Field><Field label="Expected prerequisite status ID"><div className="inline"><input required={!!form.dependencyKey} value={form.dependencyStatusId} onChange={e=>put('dependencyStatusId',e.target.value)}/><Btn type="button" disabled={!form.dependencyKey||!!busy} onClick={()=>work('Reading prerequisite',async()=>{const x=await call('inspectIssue',{issueKey:form.dependencyKey});put('dependencyStatusId',x.statusId);setNotice('Current prerequisite status: '+x.statusName)})}>Use current</Btn></div></Field><Field label="Required Jira field"><select value={form.requiredField} onChange={e=>put('requiredField',e.target.value)}>{['description','summary','assignee','labels'].map(v=><option key={v}>{v}</option>)}</select></Field><Field label="Required text (optional)"><input value={form.requiredText} onChange={e=>put('requiredText',e.target.value)} placeholder="synthetic vendor"/></Field><Field label="Evidence expires after (hours)"><input type="number" min="1" max="168" required value={form.ttlHours} onChange={e=>put('ttlHours',Number(e.target.value))}/></Field></div><label className="checklabel"><input type="checkbox" checked={form.confirmLab} onChange={e=>put('confirmLab',e.target.checked)} required/>I confirm this project is a dedicated non-production lab.</label><div className="actions"><Btn type="button" onClick={()=>setForm(null)}>Cancel</Btn><Btn kind="primary" disabled={!!busy||!form.confirmLab} type="submit">Save draft <ArrowRight size={16}/></Btn></div></form></Panel>}
++  {tab==='Processes'&&!form&&c&&<><Panel title={c.title} subtitle={c.description||'Operational readiness contract'} extra={<Badge state={c.state}/> }><div className="facts"><div><small>Revision</small><strong>{c.revision}</strong></div><div><small>Lab project</small><strong>{c.projectKey}</strong></div><div><small>Approved policy version</small><strong>{c.policyVersion??'Not approved'}</strong></div><div><small>Final status</small><strong>{c.expectedStatusName||c.expectedStatusId}</strong></div><div><small>Executor</small><strong>{isActor?'Your account':c.backupAccountId}</strong></div><div><small>Evidence window</small><strong>{c.ttlHours} hours</strong></div></div><div className="scope note"><FileText size={17}/> <Source refx={{product:'Confluence',id:c.policyId}}/> · {c.requireSeparate?'Separate approver and executor required':'Self-test permitted'} · {c.dependencyKey?<Source refx={{product:'Jira',key:c.dependencyKey}}/>:'No prerequisite'}</div><div className="actions">{isOwner&&<Btn disabled={!!busy} onClick={()=>start({},c)}>Edit new revision</Btn>}{isOwner&&c.state==='DRAFT'&&<Btn kind="primary" disabled={!!busy} onClick={()=>action('approve',{id,revision:c.revision},'Contract approved against the current Confluence version.')}>Approve current policy revision</Btn>}{c.state==='APPROVED'&&<Btn kind="primary" onClick={()=>changeTab('Test laboratory')}>Open test laboratory <ArrowRight size={16}/></Btn>}</div></Panel><Panel title="Connected context" subtitle="Teamwork Graph relationships are used for discovery, never as permission evidence." extra={<Btn disabled={!!busy} onClick={()=>work('Querying Teamwork Graph',async()=>setGraph(await call('graph',{id})))}><Network size={17}/> Query graph</Btn>}>{graph?<div className="facts"><div><small>Assigned work items</small><strong>{graph.workItems.length}</strong></div><div><small>Policy contributors</small><strong>{graph.contributors.length}</strong></div><div><small>Response</small><strong>{graph.partial?'Partial':'Received'}</strong></div></div>:<p className="hint">No graph query yet. Query live context to inspect available relationships.</p>}</Panel></>}
+   {tab!=='Overview'&&!form&&!c&&<Empty title="No contract selected" desc="Create or select an approved process to continue." action={<Btn kind="primary" disabled={!me||!!busy} onClick={()=>start()}>New contract</Btn>}/>}
+-  {tab==='Test laboratory'&&c&&<><Panel title="Test setup" subtitle={detail.current.reason} extra={<Badge state={current}/>}><div className="steps"><div><span>1</span><b>Approve contract</b><small>{c.state}</small></div><ChevronRight size={17}/><div><span>2</span><b>Register fixture</b><small>{detail.fixtures.length} registered</small></div><ChevronRight size={17}/><div><span>3</span><b>Run as executor</b><small>{isActor?'You are the actor':'Different actor required'}</small></div></div><div className="inline"><Field label="Synthetic Jira fixture"><select value={fixture} onChange={e=>setFixture(e.target.value)}><option value="">Select fixture</option>{detail.fixtures.map(f=><option key={f.id} value={f.id}>{f.issueKey} · {date(f.createdAt)}</option>)}</select></Field><Btn disabled={!!busy||c.state!=='APPROVED'} onClick={makeFixture}><Plus size={16}/> Create fixture</Btn></div>{!isActor&&<div className="banner info"><LockKeyhole size={17}/> Only the designated executor signed in as themselves can preflight and execute.</div>}<div className="actions"><Btn disabled={!!busy||!fixture||!isActor||c.state!=='APPROVED'} onClick={()=>action('preflight',{id,fixtureId:fixture})}>Run read-only preflight</Btn><Btn kind="primary" disabled={!!busy||!fixture||!isActor||c.state!=='APPROVED'} onClick={executeConfirm}><FlaskConical size={17}/> Execute and verify</Btn></div></Panel><Panel title="Latest check results" subtitle={run?`${run.mode} · ${date(run.completedAt)}`:'No run recorded.'} extra={run&&<Badge state={run.status}/>}>{run?<ResultList rows={run.results}/>:<Empty icon={FlaskConical} title="Your first test is ready to configure" desc="A preflight cannot certify execution. Full verification requires an accepted Jira transition and an independent observed outcome."/>}</Panel></>}
++  {tab==='Test laboratory'&&c&&<><Panel title="Test setup" subtitle={detail.current.reason} extra={<Badge state={current}/>}><div className="steps"><div><span>1</span><b>Approve contract</b><small>{c.state}</small></div><ChevronRight size={17}/><div><span>2</span><b>Register fixture</b><small>{detail.fixtures.length} registered</small></div><ChevronRight size={17}/><div><span>3</span><b>Run as executor</b><small>{isActor?'You are the actor':'Different actor required'}</small></div></div><div className="inline"><Field label="Synthetic Jira fixture"><select value={fixture} disabled={!!busy} onChange={e=>setFixture(e.target.value)}><option value="">Select fixture</option>{detail.fixtures.map(f=><option key={f.id} value={f.id}>{f.issueKey} · {date(f.createdAt)}</option>)}</select></Field><Btn disabled={!!busy||c.state!=='APPROVED'} onClick={makeFixture}><Plus size={16}/> Create fixture</Btn></div>{!isActor&&<div className="banner info"><LockKeyhole size={17}/> Only the designated executor signed in as themselves can preflight and execute.</div>}<div className="actions"><Btn disabled={!!busy||!fixture||!isActor||c.state!=='APPROVED'} onClick={()=>action('preflight',{id,fixtureId:fixture})}>Run read-only preflight</Btn><Btn kind="primary" disabled={!!busy||!fixture||!isActor||c.state!=='APPROVED'} onClick={executeConfirm}><FlaskConical size={17}/> Execute and verify</Btn></div></Panel><Panel title="Latest check results" subtitle={run?`${run.mode} · ${date(run.completedAt)} · ${run.results.filter(r=>r.required!==false&&r.status==='PASS').length}/${run.results.filter(r=>r.required!==false).length} required checks passed`:'No run recorded.'} extra={run&&<Badge state={run.status}/>}>{run?<ResultList rows={run.results}/>:<Empty icon={FlaskConical} title="Your first test is ready to configure" desc="A preflight cannot certify execution. Full verification requires an accepted Jira transition and an independent observed outcome."/>}</Panel></>}
+   {tab==='Failures'&&c&&<Panel title="Latest findings" subtitle="Investigate the observed evidence before changing permissions or policies.">{findingRows.length?findingRows.map(r=><div className="finding" key={r.id}><ResultList rows={[r]}/><Btn disabled={!!busy} onClick={()=>ask('Create remediation issue','Create a labeled Jira lab issue describing this finding. This action does not approve or fix the failure automatically.',()=>action('remediate',{id,runId:detail.latest.id,checkId:r.id,confirm:true},'Remediation issue linked. Run a new test after fixing the finding.'))}><Plus size={15}/> Create remediation</Btn></div>):<Empty icon={TriangleAlert} title="No recorded blocking checks" desc={detail.latest?'Review untested checks and current evidence freshness.':'Run a live test to surface findings. No recorded failures is not proof of readiness.'}/>} {current==='STALE'&&<div className="banner info"><Clock size={17}/>{detail.current.reason} Revalidate using a fresh test; approve a new revision if the policy changed.</div>}</Panel>}
+-  {tab==='Remediation'&&c&&<Panel title="Linked corrective work" subtitle="Closing a Jira issue never changes a verification result.">{detail.remediations.length?<table><thead><tr><th>Jira issue</th><th>Check</th><th>Created</th><th>Next step</th></tr></thead><tbody>{detail.remediations.map(r=><tr key={r.issueKey}><td><b>{r.issueKey}</b></td><td>{r.checkId}</td><td>{date(r.createdAt)}</td><td>Resolve in Jira, then retest</td></tr>)}</tbody></table>:<Empty icon={ClipboardList} title="No corrective work linked" desc="Create a remediation from a failed or unknown check." action={<Btn onClick={()=>changeTab('Failures')}>Review findings</Btn>}/>}</Panel>}
+-  {tab==='Evidence'&&c&&<><Panel title="Run history" subtitle="Every recorded run has a SHA-256 receipt over its evidence payload.">{detail.runs.length?<div className="tablewrap"><table><thead><tr><th>Run</th><th>Recorded outcome</th><th>Fixture</th><th>Revision</th><th>Time</th></tr></thead><tbody>{detail.runs.map(r=><tr className={run?.id===r.id?'selected':''} key={r.id} onClick={()=>setChosenRun(r.id)}><td><button className="textbutton" onClick={()=>setChosenRun(r.id)}>{r.mode}</button></td><td><Badge state={r.status}/></td><td>{r.fixtureKey}</td><td>{r.contractRevision}</td><td>{date(r.completedAt)}</td></tr>)}</tbody></table></div>:<Empty icon={History} title="No evidence yet" desc="Complete a preflight or workflow execution to record its evidence."/>}</Panel>{run&&<Panel title="Evidence receipt" subtitle={run.id} extra={<Badge state={run.status}/>}><div className="receipt"><div><small>SHA-256 payload digest</small><code>{run.receipt}</code></div><Btn onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}));a.download=`continuityproof-${run.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}>Export JSON</Btn></div><ResultList rows={run.results}/></Panel>}</>}
+-  </div></main>{confirm&&<div className="modalback" onClick={()=>setConfirm(null)}><div className="modal" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><div className="emptyicon"><LockKeyhole size={24}/></div><h2>{confirm.title}</h2><p>{confirm.body}</p><div className="actions"><Btn onClick={()=>setConfirm(null)}>Cancel</Btn><Btn kind="primary" onClick={()=>{const a=confirm.action;setConfirm(null);a()}}>Confirm</Btn></div></div></div>}</div>
++  {tab==='Remediation'&&c&&<Panel title="Linked corrective work" subtitle="Closing a Jira issue never changes a verification result.">{detail.remediations.length?<table><thead><tr><th>Jira issue</th><th>Check</th><th>Created</th><th>Live Jira status</th><th>Next step</th></tr></thead><tbody>{detail.remediations.map(r=><tr key={r.runId+'-'+r.checkId}><td>{r.issueKey?<Source refx={{product:'Jira',key:r.issueKey}}/>:'Restricted'}</td><td>{r.checkId}</td><td>{date(r.createdAt)}</td><td><b>{r.status||'Unknown'}</b></td><td>{r.statusCategory==='done'?'Closed — create a fresh verification':'Resolve in Jira, then retest'}</td></tr>)}</tbody></table>:<Empty icon={ClipboardList} title="No corrective work linked" desc="Create a remediation from a failed or unknown check." action={<Btn onClick={()=>changeTab('Failures')}>Review findings</Btn>}/>}</Panel>}
++  {tab==='Evidence'&&c&&<><Panel title="Run history" subtitle="Each recorded run has a SHA-256 payload digest. The recorded result is not a current verification guarantee.">{detail.runs.length?<div className="tablewrap"><table><thead><tr><th>Run</th><th>Recorded outcome</th><th>Fixture</th><th>Revision</th><th>Actor</th><th>Time</th></tr></thead><tbody>{detail.runs.map(r=><tr className={run?.id===r.id?'selected':''} key={r.id} onClick={()=>setChosenRun(r.id)}><td><button className="textbutton" onClick={()=>setChosenRun(r.id)}>{r.mode}</button></td><td><Badge state={r.status}/></td><td>{r.fixtureKey}</td><td>{r.contractRevision}</td><td>{r.actorAccountId===me?.accountId?'Your account':r.actorAccountId}</td><td>{date(r.completedAt)}</td></tr>)}</tbody></table>{detail.historyLimited&&<p className="hint">Showing recent receipts only. Earlier evidence is retained; this view is bounded to 20 recent runs.</p>}</div>:<Empty icon={History} title="No evidence yet" desc="Complete a preflight or workflow execution to record its evidence."/>}</Panel>{run&&<Panel title="Evidence receipt" subtitle={run.id} extra={<Badge state={run.status}/>}><div className="receipt"><div><small>SHA-256 payload digest</small><code>{run.receipt}</code></div><Btn disabled={run.redacted} title={run.redacted?'Export requires current access to all referenced evidence':'Export full recorded receipt'} onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}));a.download=`continuityproof-${run.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}>Export JSON</Btn></div>{run.redacted&&<div className="banner info"><LockKeyhole size={17}/> Some evidence is restricted. The digest refers to the original stored receipt; this redacted view cannot be exported as that receipt.</div>}<ResultList rows={run.results}/></Panel>}</>}
++  </div></main>{confirm&&<div className="modalback" onClick={()=>setConfirm(null)}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="confirmation-title" onClick={e=>e.stopPropagation()}><div className="emptyicon"><LockKeyhole size={24}/></div><h2 id="confirmation-title">{confirm.title}</h2><p>{confirm.body}</p><div className="actions"><Btn id="confirmation-cancel" onClick={()=>setConfirm(null)}>Cancel</Btn><Btn id="confirmation-accept" kind="primary" onClick={()=>{const a=confirm.action;setConfirm(null);a()}}>Confirm</Btn></div></div></div>}</div>
+ }
+ createRoot(document.getElementById('root')).render(<App/>);
+diff --git a/static/app/src/style.css b/static/app/src/style.css
+index c99088f..9ee75ba 100644
+--- a/static/app/src/style.css
++++ b/static/app/src/style.css
+@@ -1 +1,3 @@
+ :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#142438;background:#f5f7fa;font-synthesis:none;font-size:14px;line-height:1.5}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #54b5b8;outline-offset:2px}.shell{min-height:100vh;display:grid;grid-template-columns:246px minmax(0,1fr)}aside{background:#11283b;color:#c8d5e0;padding:24px 16px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh}.brand{display:flex;gap:12px;align-items:center;font-size:17px;font-weight:750;letter-spacing:-.5px;color:#fff;white-space:nowrap}.brand span{display:block;font-size:11px;letter-spacing:.1px;color:#a1b3c5;font-weight:500}.mark{background:#227b7d;padding:9px;display:grid;place-items:center;border-radius:11px;flex:none}.navlabel{font-size:10px;letter-spacing:1.4px;color:#98adbf;font-weight:700;margin:10px 8px -16px}nav{display:flex;flex-direction:column;gap:5px}nav button{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;text-align:left;font-weight:550}nav button:hover{background:#1e3b50}nav button.active{color:#fff;background:#24636b;box-shadow:inset 3px 0 #75d9cc}.navcount{margin-left:auto;background:#d55755;color:white;border-radius:10px;padding:0 6px;font-size:11px}.asidebottom{margin-top:auto;display:flex;flex-direction:column;gap:20px}.labmode,.identity{display:flex;gap:10px;align-items:center}.labmode{padding:12px;border:1px solid #375066;border-radius:9px;color:#91d5c9}.labmode small,.identity small{display:block;color:#a3b5c2;font-size:11px}.identity{padding:0 7px;color:#dce7ed}.identity b{font-size:12px}.identity svg{flex-shrink:0}main{min-width:0}header{height:62px;background:white;border-bottom:1px solid #e3e9ef;display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:2}.crumb{display:flex;align-items:center;gap:8px;color:#687b8c}.crumb strong{color:#243b50}.content{padding:30px;max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:22px}.sectionTitle{display:flex;justify-content:space-between;align-items:center;gap:15px}.sectionTitle h1{font-size:29px;letter-spacing:-1px;margin:0 0 4px;line-height:1.2}.sectionTitle p,.panelhead p{color:#657889;margin:0}.btn{border:1px solid #d3dfe7;border-radius:7px;padding:9px 12px;background:white;color:#243c50;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:650;white-space:nowrap;min-height:37px}.btn:hover:not(:disabled){background:#eef4f7}.btn.primary{background:#137d80;border-color:#137d80;color:#fff;box-shadow:0 2px 4px #15313b17}.btn.primary:hover:not(:disabled){background:#096b6d}.btn.ghost{background:transparent;border-color:transparent}.panel{border:1px solid #e0e6ee;border-radius:12px;background:#fff;padding:22px;box-shadow:0 2px 5px #172e4205;min-width:0}.panelhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}.panelhead h2{font-size:17px;letter-spacing:-.3px;margin:0 0 4px}.panelhead p{font-size:13px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.metric{padding:18px;border-radius:11px;border:1px solid #e0e6ee;background:white}.metric>div{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#5c6e7e;font-weight:650;font-size:13px}.metric strong{display:block;font-size:33px;margin-top:7px;letter-spacing:-1px}.green{color:#187656}.red{color:#ae343b}.amber{color:#aa6815}.blue{color:#2659a6}.neutral{color:#647687}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:4px 9px;font-size:11px;white-space:nowrap;font-weight:750;background:#eef2f5}.badge i{width:7px;height:7px;background:currentColor;border-radius:50%}.badge.green{background:#e3f5eb}.badge.red{background:#fce9ec}.badge.amber{background:#fff3d7}.badge.blue{background:#e5effd}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#697a8b;font-weight:750;padding:10px;background:#f5f8fa}td{border-bottom:1px solid #e7edf1;padding:13px 10px}td small{display:block;color:#7b8b99}tr:last-child td{border-bottom:0}tr.selected td{background:#edf8f7}.empty{padding:36px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}.emptyicon,.templateicon{display:grid;place-items:center;background:#eaf5f4;color:#147e7e;border-radius:13px;width:51px;height:51px}.empty h3{margin:8px 0 0;font-size:17px}.empty p{max-width:490px;color:#617383;margin:0 0 8px}.templates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.templates button{display:flex;align-items:center;gap:13px;padding:15px;border:1px solid #dce6eb;border-radius:9px;text-align:left;background:white;color:#20394c}.templates button:hover{border-color:#78b6b2;background:#f5fbfa}.templates button>div:nth-child(2){flex:1}.templates p{font-size:12px;color:#617383;margin:4px 0 0}.templateicon{width:44px;height:44px;flex:none}.scope{display:flex;align-items:flex-start;gap:10px;padding:14px;border-radius:9px;background:#e8f3f4;color:#285a63;font-size:13px}.scope svg{flex-shrink:0}.hint,.field small{color:#6b7c8b;font-size:12px}.banner{border:1px solid #d0e3e8;border-radius:8px;padding:12px 14px;display:flex;align-items:center;gap:9px;font-size:13px;background:#ecf6fa;color:#29566a}.banner.error{background:#fff1f2;border-color:#efc8cd;color:#a12738}.banner.success{background:#eaf8ed;border-color:#c9ebd6;color:#1a7751}.banner span{flex:1}.banner button{border:0;background:transparent;color:currentColor}.selector{padding:13px 17px;background:#fff;border:1px solid #e0e6ee;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:15px}.selector label{display:flex;gap:12px;align-items:center;font-weight:650;flex:1}.selector select{max-width:520px;flex:1}.form{display:flex;flex-direction:column;gap:15px}.form h3{margin:0;font-size:15px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#263b4d;min-width:0}.field>span{font-weight:650}.field input,.field textarea,.field select,.selector select,.inline input{border:1px solid #c9d7e2;border-radius:7px;padding:10px 11px;background:#fff;color:#203445;width:100%;min-width:0}.inline{display:flex;align-items:flex-end;gap:8px}.inline>input,.inline>.field{flex:1;min-width:0}.divider{border-top:1px solid #e0e6ee;margin:5px 0}.checklabel{display:flex;align-items:flex-start;gap:9px;color:#344b5b;font-weight:550}.checklabel input{accent-color:#137d80;margin-top:4px}.actions{display:flex;justify-content:flex-end;align-items:center;gap:9px;flex-wrap:wrap;margin-top:17px}.sourcebox{background:#eff8f6;padding:10px;border-radius:7px;display:flex;align-items:center;gap:8px;color:#215e5b}.sourcebox.graph{display:block}.sourcebox.graph p{margin:4px 0}.sourcebox.graph button,.person{display:inline-flex;align-items:center;gap:8px;border:1px solid #c6dedc;border-radius:6px;background:#fff;padding:6px 10px;color:#215e5b;margin:4px;overflow-wrap:anywhere}.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:15px 0}.facts>div{border:1px solid #e1e8ee;border-radius:8px;padding:12px;min-width:0}.facts small,.receipt small{display:block;font-size:11px;color:#6b7c8b}.facts strong{display:block;font-size:15px;overflow-wrap:anywhere}.steps{display:flex;align-items:center;gap:12px;padding:14px;background:#f5f9fa;border-radius:8px;margin-bottom:16px}.steps>div{flex:1;display:grid;grid-template-columns:28px 1fr;gap:3px 8px}.steps>div span{grid-row:span 2;background:#e1f1ef;color:#177976;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700}.steps b{font-size:13px}.steps small{color:#6b7c8b;font-size:11px}.results{display:flex;flex-direction:column}.result{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid #e7edf1}.result:last-child{border:0}.resultmain{flex:1;min-width:0}.resultmain p{margin:2px 0;color:#607384;font-size:13px}.resultIcon{padding:3px;flex:none}.source{font-size:11px;color:#4d7785;display:inline-flex;align-items:center;gap:4px}.optional{font-size:11px;color:#81909b;font-weight:500}.result details{font-size:11px;color:#617384;margin-top:4px}.result pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff3f6;padding:8px;border-radius:6px}.finding{padding:10px 0 14px;border-bottom:1px solid #e4ecf1}.finding>.btn{margin-left:38px}.receipt{display:flex;align-items:center;justify-content:space-between;gap:15px;background:#f4f7f9;padding:14px;border-radius:8px}.receipt code{display:block;overflow-wrap:anywhere;font-size:12px}.textbutton{border:0;background:transparent;padding:0;color:#137d80;font-weight:700;text-align:left}.modalback{position:fixed;inset:0;display:grid;place-items:center;z-index:20;background:#11283b77;padding:20px}.modal{max-width:490px;padding:25px;border-radius:13px;background:white;box-shadow:0 16px 45px #0c253b35}.modal h2{font-size:20px;margin:12px 0 6px}.modal p{color:#5d7180}.spin{animation:spin 1.2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:980px){.shell{grid-template-columns:185px minmax(0,1fr)}aside{padding:16px 10px}.brand{font-size:14px;gap:6px}.brand span{font-size:9px}.mark{padding:7px}.content{padding:21px}.metrics{grid-template-columns:1fr 1fr}.facts{grid-template-columns:1fr 1fr}}@media(max-width:640px){.shell{display:block}aside{position:static;height:auto;padding:12px;gap:10px}.navlabel,.asidebottom{display:none}nav{flex-direction:row;overflow:auto}nav button{white-space:nowrap;font-size:12px;padding:8px}header{padding:0 12px;height:45px}.content{padding:14px;gap:14px}.sectionTitle{align-items:flex-start;flex-wrap:wrap}.sectionTitle h1{font-size:24px}.templates,.formgrid,.facts{grid-template-columns:1fr}.panel{padding:15px}.steps{flex-wrap:wrap}.sectionTitle .btn{align-self:flex-start}.inline{flex-wrap:wrap}.selector label{display:block}.selector select{display:block;width:100%}.receipt{flex-wrap:wrap}}
++
++.sourceLink{background:none;border:0;cursor:pointer;padding:0;text-align:left;color:var(--accent,#176b60);font:inherit;text-decoration:underline;text-underline-offset:3px}.sourceLink:focus-visible{outline:2px solid #0c786e;outline-offset:3px}.statusReason{display:block;max-width:340px;white-space:normal;line-height:1.45}.selector select:disabled{opacity:.6}.receipt button:disabled{cursor:not-allowed;opacity:.6}
+diff --git a/tests/engine.test.js b/tests/engine.test.js
+index 6354ae3..3435d88 100644
+--- a/tests/engine.test.js
++++ b/tests/engine.test.js
+@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
+ import {STATE,CHECKS,aggregate,check,normalizeDraft,approveDraft,requireActor,requireViewer,fieldPresent,freshness,fingerprint,preflightReady,safeFixture,runRecord} from '../src/domain/engine.js';
+ const input={title:'Vendor onboarding',projectKey:'CPLAB',issueTypeId:'10001',policyId:'123',backupAccountId:'actor',requireSeparate:true,expectedStatusId:'3',expectedStatusName:'Done',ttlHours:24};
+ const draft=()=>normalizeDraft(input,'owner');const approved=()=>approveDraft(draft(),'owner',1);const rows=()=>CHECKS.map(([type])=>check(type,STATE.PASS,'test evidence'));const fx=c=>({id:'fixture',contractId:c.id,contractRevision:c.revision,ownerAccountId:'owner',issueId:'100',issueKey:'CPLAB-1'});
+-const issue={id:'100',key:'CPLAB-1',fields:{project:{key:'CPLAB'},labels:['continuityproof-synthetic']}};
++const issue={id:'100',key:'CPLAB-1',fields:{project:{key:'CPLAB'},issuetype:{id:'10001'},labels:['continuityproof-synthetic']}};
+ test('complete deterministic results are verified',()=>assert.equal(aggregate(rows()),STATE.VERIFIED));
+ test('missing execution cannot pass',()=>assert.equal(aggregate(rows().filter(r=>r.type!=='EXECUTE_TRANSITION')),STATE.UNTESTED));
+ test('missing required preflight cannot pass',()=>assert.equal(preflightReady(rows().filter(r=>r.type!=='JIRA_PERMISSION')),false));
+@@ -15,8 +15,21 @@ test('unauthorized approval, viewing and execution rejected',()=>{const d=draft(
+ test('approved source must be actual positive version',()=>assert.throws(()=>approveDraft(draft(),'owner',null)));
+ test('validate issue, project, TTL and IDs',()=>{for(const update of [{ttlHours:0},{projectKey:'../foo'},{policyId:'x'},{dependencyKey:'bad'},{expectedStatusId:'done'}])assert.throws(()=>normalizeDraft({...input,...update},'owner'))});
+ test('field assertions match ADF, fail empty and mismatched values',()=>{assert.ok(fieldPresent({content:[{text:'Synthetic vendor'}]},'vendor'));assert.equal(fieldPresent([],''),false);assert.equal(fieldPresent('nonmatching','vendor'),false)});
+-test('registered synthetic record exact scope',()=>{const c=approved(),f=fx(c);assert.equal(safeFixture(c,f,issue),true);assert.equal(safeFixture(c,f,{...issue,id:'999'}),false);assert.equal(safeFixture(c,f,{...issue,fields:{...issue.fields,labels:[]}}),false);assert.equal(safeFixture(c,{...f,contractRevision:2},issue),false)});
++test('registered synthetic record exact scope',()=>{const c=approved(),f=fx(c);const issue={id:'100',key:'CPLAB-1',fields:{project:{key:'CPLAB'},issuetype:{id:'10001'},labels:['continuityproof-synthetic','cp-lab-'+c.id.slice(0,8)]}};assert.equal(safeFixture(c,f,issue),true);assert.equal(safeFixture(c,f,{...issue,id:'999'}),false);assert.equal(safeFixture(c,f,{...issue,fields:{...issue.fields,labels:[]}}),false);assert.equal(safeFixture(c,{...f,contractRevision:2},issue),false)});
+ test('receipt reproducible and detects payload change',()=>{const c=approved();const {receipt,...r}=runRecord(c,'actor',fx(c),rows(),'EXECUTION');assert.equal(receipt,fingerprint(r));assert.notEqual(receipt,fingerprint({...r,actorAccountId:'other'}))});
+ test('freshness invalidates changed policy and expires TTL',()=>{const c=approved(),r=runRecord(c,'actor',fx(c),rows(),'EXECUTION');assert.equal(freshness(r,c,{policyVersion:1}).status,STATE.VERIFIED);assert.equal(freshness(r,c,{policyVersion:2}).status,STATE.STALE);assert.equal(freshness(r,c,{policyVersion:1,checkedAt:new Date(Date.now()+25*3600000)}).status,STATE.STALE);assert.equal(freshness(r,c,{policyVersion:1,changedAt:new Date(Date.now()+1000).toISOString()}).status,STATE.STALE)});
+ test('freshness unknown when source inaccessible',()=>{const c=approved(),r=runRecord(c,'actor',fx(c),rows(),'EXECUTION');assert.equal(freshness(r,c,{observationAllowed:false}).status,STATE.UNKNOWN)});
+ test('unchanged failed prerequisite stays failed; changed prerequisite becomes stale',()=>{const c=approveDraft(normalizeDraft({...input,dependencyKey:'CPLAB-2',dependencyStatusId:'3'},'owner'),'owner',1);const rr=rows();rr[3]={...rr[3],status:STATE.FAIL,observed:'1'};const r=runRecord(c,'actor',fx(c),rr,'EXECUTION_BLOCKED');assert.equal(freshness(r,c,{policyVersion:1,dependencyStatus:'1'}).status,STATE.FAIL);assert.equal(freshness(r,c,{policyVersion:1,dependencyStatus:'3'}).status,STATE.STALE)});
++test('ADF schema words and blank document content cannot satisfy assertions',()=>{
++  assert.equal(fieldPresent({type:'doc',version:1,content:[{type:'paragraph',content:[]}]},''),false);
++  assert.equal(fieldPresent({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'vendor'}]}]},'paragraph'),false);
++  assert.equal(fieldPresent({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Vendor approved'}]}]},'approved'),true);
++});
++test('wrong issue type, project identity or contract-specific marker invalidates fixture',()=>{
++  const c={...approved(),projectId:'111'},f=fx(c);
++  const i={id:'100',key:'CPLAB-1',fields:{project:{key:'CPLAB',id:'111'},issuetype:{id:'10001'},labels:['continuityproof-synthetic','cp-lab-'+c.id.slice(0,8)]}};
++  assert.equal(safeFixture(c,f,i),true);
++  assert.equal(safeFixture(c,f,{...i,fields:{...i.fields,issuetype:{id:'10002'}}}),false);
++  assert.equal(safeFixture(c,f,{...i,fields:{...i.fields,project:{key:'CPLAB',id:'112'}}}),false);
++  assert.equal(safeFixture(c,f,{...i,fields:{...i.fields,labels:['continuityproof-synthetic']}}),false);
++});
+diff --git a/tests/service.test.js b/tests/service.test.js
+index e226008..53ff390 100644
+--- a/tests/service.test.js
++++ b/tests/service.test.js
+@@ -1,5 +1,5 @@
+ import test from 'node:test';import assert from 'node:assert/strict';import {makeService} from '../src/services/continuity.js';
+-function environment(){const data=new Map(),issues=new Map(),calls={writes:0,created:0};let version=1,allow=true,readPolicy=true,permitted=true,transitionOk=true,targetObserved=true,available=true,projectName='ContinuityProof Lab';const db={get:async k=>data.get(k),set:async(k,v)=>data.set(k,structuredClone(v)),claim:async(k,v)=>{if(data.has(k))return false;data.set(k,v);return true},scan:async p=>[...data].filter(([k])=>k.startsWith(p)).map(([,v])=>structuredClone(v))};const platform={me:async()=>({accountId:'owner',displayName:'Owner'}),project:async()=>({key:'CPLAB',name:projectName,issueTypes:[{id:'100',name:'Task'}]}),page:async()=>{if(!readPolicy)throw Error('denied');return {id:'123',title:'Policy',version}},permissionPage:async()=>allow,permissionIssue:async()=>({browse:true,transition:permitted}),issue:async k=>{if(!issues.has(k))throw Error('not found');return structuredClone(issues.get(k))},transitions:async()=>available?[{id:'40',targetId:'3',requiredFields:[]}]:[],transition:async k=>{calls.writes++;if(!transitionOk)throw Error('network');if(targetObserved)issues.get(k).fields.status.id='3'},createIssue:async p=>{calls.created++;const id=String(calls.created),key='CPLAB-'+id;issues.set(key,{id,key,fields:{summary:p.summary,description:p.description,labels:p.labels,project:{key:p.project},status:{id:'1'},assignee:null}});return{id,key}},graph:async()=>({source:'Teamwork Graph',workItems:[],contributors:[],partial:false})};return {data,db,issues,calls,platform,s:makeService(db,platform),setters:{version:v=>version=v,allow:v=>allow=v,readPolicy:v=>readPolicy=v,permitted:v=>permitted=v,transitionOk:v=>transitionOk=v,targetObserved:v=>targetObserved=v,available:v=>available=v,projectName:v=>projectName=v}}}
++function environment(){const data=new Map(),issues=new Map(),calls={writes:0,created:0};let version=1,allow=true,readPolicy=true,permitted=true,transitionOk=true,targetObserved=true,available=true,projectName='ContinuityProof Lab';const db={get:async k=>data.get(k),set:async(k,v)=>data.set(k,structuredClone(v)),setMany:async entries=>{for(const [k,v] of entries)data.set(k,structuredClone(v))},delete:async k=>data.delete(k),claim:async(k,v)=>{if(data.has(k))return false;data.set(k,v);return true},scan:async(p,max=200)=>[...data].filter(([k])=>k.startsWith(p)).slice(0,max).map(([,v])=>structuredClone(v))};const platform={me:async()=>({accountId:'owner',displayName:'Owner'}),project:async()=>({id:'111',key:'CPLAB',name:projectName,issueTypes:[{id:'100',name:'Task'}]}),statuses:async()=>[{id:'100',statuses:[{id:'1',name:'To Do'},{id:'3',name:'Done'}]}],page:async()=>{if(!readPolicy)throw Error('denied');return {id:'123',title:'Policy',version}},permissionPage:async()=>allow,permissionIssue:async()=>({browse:true,transition:permitted}),issue:async k=>{if(!issues.has(k))throw Error('not found');return structuredClone(issues.get(k))},transitions:async()=>available?[{id:'40',targetId:'3',requiredFields:[]}]:[],transition:async k=>{calls.writes++;if(!transitionOk)throw Error('network');if(targetObserved)issues.get(k).fields.status.id='3'},createIssue:async p=>{calls.created++;const id=String(calls.created),key='CPLAB-'+id;issues.set(key,{id,key,fields:{summary:p.summary,description:p.description,labels:p.labels,project:{id:'111',key:p.project},issuetype:{id:p.issueTypeId},status:{id:'1',name:'To Do',statusCategory:{key:'new'}},assignee:null}});return{id,key}},graph:async()=>({source:'Teamwork Graph',workItems:[],contributors:[],partial:false})};return {data,db,issues,calls,platform,s:makeService(db,platform),setters:{version:v=>version=v,allow:v=>allow=v,readPolicy:v=>readPolicy=v,permitted:v=>permitted=v,transitionOk:v=>transitionOk=v,targetObserved:v=>targetObserved=v,available:v=>available=v,projectName:v=>projectName=v}}}
+ const input={title:'Vendor onboarding',projectKey:'CPLAB',issueTypeId:'100',policyId:'123',backupAccountId:'actor',requireSeparate:true,expectedStatusId:'3',expectedStatusName:'Done',requiredField:'description',requiredText:'synthetic vendor',confirmLab:true,ttlHours:24};
+ async function setup(changes={}){const e=environment();const d=await e.s.draft({...input,...changes},'owner');const c=await e.s.approve(d.id,d.revision,'owner');const f=await e.s.createFixture(c.id,'request-a',true,'owner');return {...e,c,f,exec:()=>e.s.execute(c.id,f.id,true,'actor'),pre:()=>e.s.preflight(c.id,f.id,'actor')}}
+ test('preflight cannot certify a process',async()=>{const e=await setup();const r=await e.pre();assert.equal(r.status,'NOT_TESTED');assert.equal(e.calls.writes,0)});
+@@ -22,3 +22,48 @@ test('changed final issue state invalidates current verification',async()=>{cons
+ test('duplicate fixture request does not create another issue',async()=>{const e=await setup();await assert.rejects(()=>e.s.createFixture(e.c.id,'request-a',true,'actor'));assert.equal(e.calls.created,1)});
+ test('new revision invalidates old evidence and fixture',async()=>{const e=await setup();await e.exec();const draft=await e.s.draft({...input,id:e.c.id,baseRevision:e.c.revision},'owner');await e.s.approve(draft.id,draft.revision,'owner');await assert.rejects(()=>e.exec());assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE')});
+ test('optional dependency works, required dependency fails when wrong status',async()=>{const e=await setup({dependencyKey:'CPLAB-99',dependencyStatusId:'3'});e.issues.set('CPLAB-99',{id:'99',key:'CPLAB-99',fields:{status:{id:'1'}}});assert.equal((await e.exec()).status,'FAIL');assert.equal(e.calls.writes,0)});
++test('renamed non-lab project prevents execution even with familiar project key',async()=>{
++ const e=await setup();e.setters.projectName('Production Operations');await assert.rejects(e.exec,/lab project identity/);assert.equal(e.calls.writes,0)
++});
++test('wrong issue type and removed contract marker cannot transition',async()=>{
++ const e=await setup();e.issues.get(e.f.issueKey).fields.issuetype.id='999';assert.notEqual((await e.exec()).status,'VERIFIED');assert.equal(e.calls.writes,0)
++});
++test('revoked executor Jira authority and policy access invalidate historical verification',async()=>{
++ const e=await setup();const run=await e.exec();e.setters.permitted(false);assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE');e.setters.permitted(true);e.setters.allow(false);assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE');assert.equal(e.data.get('run:'+e.c.id+':'+run.id).status,'VERIFIED')
++});
++test('owner cannot substitute their current Jira authority for separate executor',async()=>{
++ const e=await setup();await e.exec();const d=await e.s.get(e.c.id,'owner');assert.equal(d.latest.status,'VERIFIED');assert.equal(d.current.status,'UNKNOWN');assert.match(d.current.reason,/named executor/)
++});
++test('required data drift and contract-specific label removal invalidate green receipt',async()=>{
++ const e=await setup();await e.exec();const i=e.issues.get(e.f.issueKey);i.fields.description='removed';assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE');i.fields.description='synthetic vendor';i.fields.labels=['continuityproof-synthetic'];assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE')
++});
++test('permission lookup failure can be supported by real self-read, not another identity',async()=>{
++ const e=await setup();e.platform.permissionPage=async()=>{throw Object.assign(Error('not authorized for lookup'),{status:403})};const r=await e.exec();assert.equal(r.status,'VERIFIED');assert.equal(r.results.find(x=>x.type==='SOURCE_ACCESS').observed,'Authenticated page read');assert.equal((await e.s.get(e.c.id,'actor')).current.status,'VERIFIED');assert.equal((await e.s.get(e.c.id,'owner')).current.status,'UNKNOWN')
++});
++test('historical source evidence redacts values after access is lost without rewriting original digest',async()=>{
++ const e=await setup();const r=await e.exec();e.setters.readPolicy(false);const d=await e.s.get(e.c.id,'actor');assert.equal(d.latest.redacted,true);const source=d.latest.results.find(x=>x.type==='SOURCE_VERSION');assert.equal(source.redacted,true);assert.equal(source.observed,undefined);assert.equal(source.ref,undefined);assert.equal(e.data.get('run:'+e.c.id+':'+r.id).receipt,r.receipt)
++});
++test('inaccessible fixture is a redacted selector so the named actor can test denial',async()=>{
++ const e=await setup();const issue=e.platform.issue;e.platform.issue=async k=>{if(k===e.f.issueKey)throw Error('denied');return issue(k)};const d=await e.s.get(e.c.id,'actor');assert.equal(d.fixtures[0].id,e.f.id);assert.equal(d.fixtures[0].issueKey,'Restricted fixture');const r=await e.exec();assert.notEqual(r.status,'VERIFIED');assert.equal(e.calls.writes,0)
++});
++test('a concurrent contract mutation cannot overlap another run',async()=>{
++ const e=await setup();const old=e.platform.permissionPage;let release,entered;const wait=new Promise(r=>release=r);const enteredPromise=new Promise(r=>entered=r);e.platform.permissionPage=async(...args)=>{entered();await wait;return old(...args)};const pending=e.exec();await enteredPromise;await assert.rejects(()=>e.pre(),/Another contract operation/);await assert.rejects(()=>e.s.draft({...input,id:e.c.id,baseRevision:e.c.revision},'owner'),/Another contract operation/);release();assert.equal((await pending).status,'VERIFIED');assert.equal(e.calls.writes,1)
++});
++test('failed evidence commit after a real write cannot leave prior green current',async()=>{
++ const e=await setup();await e.exec();const f=await e.s.createFixture(e.c.id,'second',true,'owner');const setMany=e.db.setMany;e.db.setMany=async entries=>{if(entries.some(([k])=>k.startsWith('run:')))throw Error('persistence outage');return setMany(entries)};await assert.rejects(()=>e.s.execute(e.c.id,f.id,true,'actor'),/persistence outage/);assert.equal(e.calls.writes,2);const d=await e.s.get(e.c.id,'actor');assert.equal(d.current.status,'UNKNOWN');assert.match(d.current.reason,/not committed/);await assert.rejects(()=>e.s.execute(e.c.id,f.id,true,'actor'));assert.equal(e.calls.writes,2)
++});
++test('latest indexed receipt wins even when bounded history scan omits it',async()=>{
++ const e=await setup();await e.exec();const f=await e.s.createFixture(e.c.id,'second',true,'owner');e.setters.permitted(false);const failed=await e.s.execute(e.c.id,f.id,true,'actor');const scan=e.db.scan;e.db.scan=async(p,max)=>{const arr=await scan(p,max);return p.startsWith('run:')?arr.filter(x=>x.id!==failed.id):arr};assert.equal((await e.s.get(e.c.id,'actor')).latest.id,failed.id);assert.equal((await e.s.get(e.c.id,'actor')).current.status,'FAIL')
++});
++test('event invalidation only stores explicitly tracked policy and dependency records',async()=>{
++ const e=await setup();await e.exec();await e.s.markChange({eventType:'avi:confluence:updated:page',content:{id:'987'}});assert.equal(e.data.has('change:page:987'),false);await new Promise(r=>setTimeout(r,5));await e.s.markChange({eventType:'avi:confluence:permissions_updated:page',content:{id:'123'}});assert.ok(e.data.has('change:page:123'));assert.equal((await e.s.get(e.c.id,'actor')).current.status,'STALE')
++});
++test('closed corrective ticket does not certify a test; a newly observed failure can create a new ticket',async()=>{
++ const e=await setup();e.setters.permitted(false);const first=await e.exec();const a=await e.s.remediate(e.c.id,first.id,'JIRA_PERMISSION',true,'owner');e.issues.get(a.issueKey).fields.status={id:'3',name:'Done',statusCategory:{key:'done'}};assert.equal((await e.s.get(e.c.id,'actor')).remediations[0].status,'Done');assert.equal((await e.s.get(e.c.id,'actor')).current.status,'FAIL');const f=await e.s.createFixture(e.c.id,'second',true,'owner');const next=await e.s.execute(e.c.id,f.id,true,'actor');const b=await e.s.remediate(e.c.id,next.id,'JIRA_PERMISSION',true,'owner');assert.notEqual(a.issueKey,b.issueKey);assert.equal((await e.s.remediate(e.c.id,next.id,'JIRA_PERMISSION',true,'owner')).issueKey,b.issueKey)
++});
++test('policy-specific proposal returns only visible candidate dependencies, unresolved approvals and no claimed pass',async()=>{
++ const e=await setup();e.platform.policyContext=async()=>({available:true,signals:['approval'],issueKeys:[e.f.issueKey,'CPLAB-999']});const p=await e.s.proposal('123','Vendor onboarding','owner');assert.equal(p.policyContextAvailable,true);assert.equal(p.dependencyCandidates.length,1);assert.equal(p.draft.dependencyKey,e.f.issueKey);assert.equal(p.draft.expectedStatusId,null);assert.equal(p.draft.backupAccountId,null);assert.match(p.note,/No verification/)
++});
++test('invalid target status cannot be saved',async()=>{
++ const e=environment();await assert.rejects(()=>e.s.draft({...input,expectedStatusId:'999'},'owner'),/target status/);assert.equal(e.calls.writes,0)
++});
