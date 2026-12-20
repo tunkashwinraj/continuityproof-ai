@@ -32,10 +32,10 @@ export const atlassian={
   },
   async graph(cloudId,userId,page){
     const actor=accountId(userId);
-    const query='query CPContext($userId: ID!, $pageId: ID!) { atlassianUserAssignedJiraWorkItems(userId:$userId,first:10){edges{node{... on JiraWorkItem{id title}}}} confluencePageContributors(id:$pageId,first:15){edges{node{... on AtlassianUser{id accountId}}}} confluencePageCreator(id:$pageId,first:5){edges{node{... on AtlassianUser{id accountId}}}} }';
+    const query='query ContinuityProof_DiscoverContext($userId: ID!, $pageId: ID!) { atlassianUserAssignedJiraWorkItems(userId:$userId,first:10){edges{node{... on JiraWorkItem{id}}}} confluencePageContributors(id:$pageId,first:15){edges{node{... on AtlassianUser{id accountId}}}} confluencePageCreator(id:$pageId,first:5){edges{node{... on AtlassianUser{id accountId}}}} }';
     if(!cloudId||!page)throw new DomainError('Site and policy are required.');
     const vars={userId:'ari:cloud:identity::user/'+actor,pageId:'ari:cloud:confluence:'+cloudId+':page/'+pageId(page)};
-    const returned=await api.asUser().requestTeamworkGraph(query,vars,'CPContext',undefined,{'X-Query-Context':'ari:cloud:platform::site/'+cloudId});
+    const returned=await api.asUser().requestTeamworkGraph(query,vars,'ContinuityProof_DiscoverContext',undefined,{'X-Query-Context':'ari:cloud:platform::site/'+cloudId});
     const v=await response(returned,'Teamwork Graph','context query');
     const ids=(k)=>(v.data?.[k]?.edges||[]).map(e=>e.node?.id).filter(x=>typeof x==='string');
     const people=['confluencePageContributors','confluencePageCreator'].flatMap(k=>(v.data?.[k]?.edges||[]).map(e=>e.node?.accountId||e.node?.id?.split('/').at(-1)).filter(Boolean));
