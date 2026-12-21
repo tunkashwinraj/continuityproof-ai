@@ -1,47 +1,38 @@
-# Codegeist submission package
+# Codegeist 2026 — final submission and evidence
+
+**ContinuityProof AI — Don't assume readiness. Prove it.**
+
+[Final public YouTube demo (3:19)](https://youtu.be/SLSp_lsdlTE) · [Public marketing website](https://continuityproof-ai.plumpig512.chatgpt.site/) · [Judge walkthrough](JUDGES.md) · [Canonical hardened production source](../ContinuityProof_AI_Hardened_Public_Source.zip) · [Release CI](https://github.com/tunkashwinraj/continuityproof-ai/actions/runs/50641400102).
 
 ## Product pitch
 
-**ContinuityProof AI — operational workflows deserve tests, not guesses.** A procedure may look complete while its backup cannot actually perform the necessary action. ContinuityProof converts a documented workflow into a revision-bound readiness contract, checks the named user's real permissions and dependencies, executes a synthetic Jira workflow action, independently verifies the state, records evidence, and links corrective work. A later policy edit invalidates the old proof. It is continuous operational verification inside Atlassian, not an AI dashboard or handover generator.
+A documented process may look complete while its designated actor cannot actually perform the necessary action. ContinuityProof converts operational workflows into approved, revision-bound readiness contracts, checks real permissions and prerequisites, executes only an explicitly confirmed synthetic Jira transition, independently observes the result, records evidence and links corrective work. Changed or expired evidence can invalidate current readiness without rewriting historical proof. The operational test–fix–retest cycle runs inside Atlassian; AI helps explain and propose checks but does not decide a pass.
 
-## Why this is differentiated
+## Actual observed evidence
 
-Existing continuity and handover tools address dependencies, knowledge and exercises. This is not a claim to have invented continuity testing. Its distinction is a deterministic contract with scope, actor, source version, actual allowed synthetic execution, independent observed outcome, evidence TTL, and failed/unknown/outdated states. Evidence receipts and direct Jira remediation create a test–fix–retest loop. Rovo and Teamwork Graph aid discovery/explanation but never determine a pass.
+- Original free Forge production release 2.2.0 was independently installed in Jira and Confluence. 54 automated tests, frontend build, Forge lint and reproducible hardened release CI passed. Canonical source is the archive and patch; the baseline working tree is not the deployed source.
+- Real synthetic workflow execution recorded 10/10 required checks and separately opened Jira confirmed Done. A missing prerequisite blocked execution, a corrective issue was created, and a fresh test succeeded after correction. Required information changes invalidated current readiness.
+- Native Rovo invoked all three read-only actions and returned actual receipt context and reviewable typed proposals. Live Teamwork Graph found assigned work and visible policy contributors; Graph relationships are not authorization.
+- On December 21, the owner used the official MCP Inspector v2.20.0 on the independently installed site to authenticate through Atlassian OAuth. initialize (128 ms), tools/list (280 ms), and tools/call list-readiness (2,319 ms) succeeded. Three tools discovered. The actual synthetic contract returned current STALE status and historical VERIFIED receipt. The remaining two external tools were discovered but not individually invoked externally.
+- Separate paid Forge Marketplace copy with equivalent hardened functionality plus licensing checks passed 61 automated tests and was submitted for review. [ECOHELP-201214](https://ecosystem.atlassian.net/browse/ECOHELP-201214) is pending, not a public listing. Judges receive the unchanged independently tested free release; the organizer decides bonus eligibility of distinct app IDs.
 
-## Five-minute demo outline (record actual running app, no simulated proof)
+## How we built it
 
-- 0:00–0:35 — Show a real policy and Jira lab project. Introduce the difference between a documented process and an executable process.
-- 0:35–1:10 — Create and approve vendor onboarding contract, select actual named actor and target workflow, inspect policy version, optionally show Graph discovery.
-- 1:10–2:05 — Show a real blocking preflight: wrong prerequisite/permission or missing required field. Show precise observed evidence and no mutation.
-- 2:05–3:15 — Create remediation, correct only the synthetic lab issue, create fresh fixture, execute the authorized transition, show actual final status and receipt. If using separate actor, show their real login/session; label self-test honestly.
-- 3:15–3:55 — Edit the Confluence policy and refresh dashboard to show verification becomes outdated rather than remaining green.
-- 3:55–4:35 — Ask native Rovo to explain the evidence and proposed next steps; show native MCP tool only if independently tested. Explain why AI does not decide PASS.
-- 4:35–4:55 — Show evidence history and summarize the operational test–fix–retest cycle.
+Forge Custom UI, React, JavaScript, Forge KVS, Jira and Confluence REST APIs under invoking-user identity, deterministic checks, Rovo agent, read-only MCP, and live Teamwork Graph discovery. No separate runtime backend or external model credentials required. Test writes are restricted to registered synthetic fixtures and explicit confirmation.
 
-## Devpost draft (paste after live verification)
+## Demo and setup
 
-**Inspiration:** A documented workflow does not guarantee somebody can execute it; hidden permission, dependency, and policy mismatches cause operational fragility.
+The final video was published on December 21, 2026, at 1080p with Indian-English ElevenLabs narration and synchronized English captions. It uses real captured application states and historical footage with accurate context, actual owner-run external MCP evidence, and observed pending Marketplace status. No fabricated outcomes.
 
-**What it does:** It defines approved readiness contracts, checks live Jira and Confluence evidence, performs an explicitly authorized synthetic transition, verifies the final state independently, records scoped evidence, and flags outdated results for retest.
-
-**How we built it:** Atlassian Forge Custom UI, Jira and Confluence REST, Forge KVS, deterministic JavaScript checks, Rovo agent and MCP read-only actions, and Teamwork Graph discovery. The app is designed to run inside Atlassian without a custom backend or external model credentials.
-
-**Challenges:** Keeping AI separate from proof; constraining writes to exact synthetic fixtures; preserving actor identity; treating missing evidence as unknown rather than success; invalidating evidence on a policy change.
-
-**What's next:** Extend contracts to multi-step transitions and external systems with explicit permissions, more granular configuration freshness, role coverage reporting and enterprise pilot validation. Do not claim market-leading or world-first results without independent evidence.
+Install Jira and Confluence on a dedicated test site using the free Forge distribution link supplied in Devpost. Open Apps → ContinuityProof AI; configure a synthetic Jira project and visible Confluence policy, create and approve a contract, prepare the fixture, run preflight, confirm a scoped test, and independently inspect the Jira issue and recorded receipt. Follow [JUDGES.md](JUDGES.md). Enable external MCP separately when testing that integration.
 
 ## Submission checklist
 
-- [x] Production Forge deployment and installation verified.
-- [x] Test app distribution enabled for judges; real independent install link.
-- [x] Two configurable live workflows tested.
-- [ ] Separate backup account executes denial/recovery under its own session; administrative permission differential and owner guard verified.
-- [x] Native Rovo and Teamwork Graph live on fresh-site installation.
-- [ ] External MCP OAuth and read-only invocation validated (native module deployed).
-- [x] 3:29 narrated video assembled from sequential captured actual app states, explicitly edited for length.
-- [x] Public YouTube demo published and watch page checked: https://youtu.be/ZvMlDPz6yPs (3:29).
-- [ ] Demo testing steps and app install instructions linked in Devpost.
-- [ ] Verify exact current Devpost eligibility, categories, bonuses, deadlines and required fields before submission at https://codegeist2026.devpost.com/.
-- [ ] User reviews final materials and submits; never represent missing tests as done.
+- [x] Original free judge production deployment and independent installation.
+- [x] Public 3:19 YouTube demo, marketing website, source archive, setup guide.
+- [x] Native Rovo, live Teamwork Graph and external MCP authentication, discovery and one read-only call.
+- [x] Marketplace review ticket, pending approval, separate licensed app disclosed.
+- [ ] Second identity end-to-end recovery, two remaining external tool invocations, measured enterprise ROI, paid live installation, and Marketplace approval. No claim that these are complete.
+- [ ] Entrant personally reviews eligibility declarations and submits at [Devpost](https://codegeist2026.devpost.com/) before December 22, 2026, 3 PM EST. See [official rules](https://codegeist2026.devpost.com/rules). One bonus prize maximum per entry; no prize guaranteed.
 
-Judging priorities: implementation clarity and actual live evidence; purposeful UX; concrete operational pain and measurable experiment; innovative scoped proof rather than AI speculation; concise reproducible presentation. No score or prize can be guaranteed.
+This is a scoped synthetic evaluation release, not a compliance certification or guarantee of enterprise operations.
